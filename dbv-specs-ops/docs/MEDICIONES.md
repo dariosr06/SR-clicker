@@ -80,7 +80,7 @@ Una sola medida de 5 s (148 muestras), cámara por Wi-Fi. Datos en `data/resulta
 - **Qué es el movimiento restante:** la mano se desplazó despacio, unos 18 × 58 px. Más del 80 % está por debajo de 1 Hz, como un movimiento voluntario lento. Ningún ajuste de filtro probado bajó RNF-01 de 30,9 px.
 - **Consecuencia:** RNF-01 mide deriva y temblor juntos. No se cambia; queda decidir si se separan. Ampliar la zona reduce ambos en proporción.
 - **Latencia propia (RNF-05, límite P95 33 ms):** 33,0 y 34,1 ms en dos sesiones, justo en el límite. Había otro proceso pesado de Python en marcha: repetir con el PC libre.
-- **Sin comprobar:** el ajuste elegido con la mano real, y el resultado con más de una medida.
+- Dario da por bueno el temblor con este ajuste (2026-12-26). **Sin comprobar:** el resultado con más de una medida.
 
 ## Repetir las medidas
 
