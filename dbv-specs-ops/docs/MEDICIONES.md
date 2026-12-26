@@ -82,6 +82,29 @@ Una sola medida de 5 s (148 muestras), cámara por Wi-Fi. Datos en `data/resulta
 - **Latencia propia (RNF-05, límite P95 33 ms):** 33,0 y 34,1 ms en dos sesiones, justo en el límite. Había otro proceso pesado de Python en marcha: repetir con el PC libre.
 - Dario da por bueno el temblor con este ajuste (2026-12-26). **Sin comprobar:** el resultado con más de una medida.
 
+## F0.7 · Pulgar y meñique
+
+Una sesión de Dario (2026-12-26): 8 intentos por dedo y 12 s moviendo la mano. Umbral ajustado con la mitad de los intentos y probado con la otra. Un gesto cuenta tras 3 fotogramas seguidos, unos 100 ms.
+
+| | Pulgar | Meñique |
+|---|---|---|
+| Detectado | 8 de 8 | 8 de 8 |
+| Medida, en proporción a la mano | punta del pulgar al corazón (4-10 / 0-9) | punta del meñique a la muñeca (20-0 / 17-0) |
+| Recogido → levantado | 0,2 → 0,9 | 0,8 → 1,8 |
+| Umbral | 0,55 | 1,3 |
+| Falsos moviendo la mano 12 s | 0 | 0 |
+| Falsos en fases de otra cosa | 2 de 24 | 1 de 24 |
+| El puntero mantiene el control | 100 % | 98 % |
+| Desvío si el clic cae donde está el puntero, mediana / P95 | 30 / 58 px | 17 / 98 px |
+| **Desvío si cae donde estaba 0,25 s antes** | **5 / 24 px** | **8 / 41 px** |
+
+- **Se distinguen.** Bastan reglas sencillas: no hace falta entrenar un modelo.
+- **Los 3 falsos caen en dos fases** (11 y 16). Los puntos indican que los dedos estaban levantados de verdad: en la 11 subió primero el pulgar y luego el meñique; en la 16 estaban los dos arriba. No hay vídeo para confirmarlo.
+- **El meñique arrastra algo al anular**, de 58° a 70°, lejos de los 115-135° que cortan el control.
+- **El clic no puede ir donde está el puntero al confirmarse:** hay que retroceder 0,25 s. Aun así, el P95 no llega a los 10 px de REQ-15. Son píxeles sin filtrar, y con la mano sin gesto ya hay una deriva parecida (mediana 13 px).
+- **Primera versión del análisis, corregida:** elegía el corte con más aciertos y daba 5 falsos del meñique al moverse. Las reacciones tardías lo sesgaban. El umbral a medio camino entre medianas y la retirada de las medidas sobre la imagen plana se decidieron viendo estos datos: hay que confirmarlos con una sesión nueva.
+- **Límites:** una persona, una mano, una luz y 8 intentos por dedo. REQ-15 pide 40 por dedo.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

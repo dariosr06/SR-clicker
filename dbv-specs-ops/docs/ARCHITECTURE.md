@@ -168,7 +168,9 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - La pose de señalar **no mira** el pulgar ni el meñique. Si exigiera tenerlos recogidos, cada clic pararía el puntero.
 - Separar «qué dedos están levantados» (`FingerState`) de «qué hace cada uno» (`GestureInterpreter`) es lo que permite personalizarlo.
 - Un botón pulsado nunca puede quedarse así: pausa, pérdida de la mano, cesión al ratón y errores lo sueltan.
-- Dudas que mide F0.7: el meñique suele arrastrar al anular, y el pulgar relajado se separa solo.
+- **Medido en F0.7:** pulgar y meñique se distinguen con una distancia cada uno (umbrales de partida 0,55 y 1,3) y 3 fotogramas de confirmación.
+- **El clic se coloca donde estaba el puntero 0,25 s antes** de confirmarse, porque levantar el dedo lo desvía. Hace falta un historial corto de posiciones.
+- **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Propuesta, por validar en v0.2.
 
 ## 🔗 Integraciones externas
 

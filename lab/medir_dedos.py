@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import itertools
 import random
 import sys
 import threading
@@ -172,8 +173,8 @@ def guardar(muestras: Sequence[d.Muestra]) -> None:
     print("Guardado:", guardar_csv(FICHERO, cabecera, filas))
 
 
-def cargar() -> list[d.Muestra]:
-    with (RESULTADOS / FICHERO).open(encoding="utf-8") as f:
+def cargar(nombre: str = FICHERO) -> list[d.Muestra]:
+    with (RESULTADOS / nombre).open(encoding="utf-8") as f:
         filas = list(csv.reader(f))[1:]
     muestras = []
     for fila in filas:
@@ -189,6 +190,8 @@ def cargar() -> list[d.Muestra]:
 def informar(muestras: Sequence[d.Muestra]) -> None:
     """Escribe las respuestas de F0.7."""
     utiles = d.recortar(muestras)
+    inicios = list(itertools.accumulate((f.dura for f in guion()), initial=0.0))
+    tiempos = [inicios[m.fase] + m.t for m in muestras]
     print(f"{len(muestras)} manos, {len(utiles)} útiles")
     for dedo in (d.PULGAR, d.MENIQUE):
         r = d.evaluar_dedo(dedo, utiles)
@@ -198,6 +201,10 @@ def informar(muestras: Sequence[d.Muestra]) -> None:
         for regla in r.reglas:
             print(f"  regla: {regla.rasgo}, umbral {regla.umbral:.2f}, {regla.acierto:.0%} al ajustar")
         print("  desvío del puntero, px sin filtrar:", resumir(d.desvios(muestras, dedo)))
+        for atras in (0.0, 0.15, 0.25):
+            desvios = d.desvios_al_retroceder(muestras, tiempos, dedo, r.reglas[0], atras)
+            if desvios:
+                print(f"  clic colocado {atras:.2f} s antes:", resumir(desvios))
     print("\nControl mantenido:", {c: f"{v:.0%}" for c, v in d.pose_mantenida(utiles).items()})
     print("Ángulo del anular:", {c: round(v) for c, v in d.angulo_anular(utiles).items()})
 
@@ -236,9 +243,10 @@ def main() -> int:
     analizador.add_argument("--indice", type=int, default=0)
     analizador.add_argument("--backend", choices=BACKENDS, default="dshow")
     analizador.add_argument("--analizar", action="store_true")
+    analizador.add_argument("--fichero", default=FICHERO, help="el que lee --analizar")
     args = analizador.parse_args()
 
-    muestras = cargar() if args.analizar else sesion(args.indice, args.backend)
+    muestras = cargar(args.fichero) if args.analizar else sesion(args.indice, args.backend)
     if muestras and not args.analizar:
         guardar(muestras)
     if muestras:

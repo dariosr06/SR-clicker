@@ -46,31 +46,22 @@ def _razon_mundo(a: int, b: int, c: int, d: int) -> Rasgo:
     return lambda m: math.dist(m.mundo[a], m.mundo[b]) / math.dist(m.mundo[c], m.mundo[d])
 
 
-def _razon_imagen(a: int, b: int, c: int, d: int) -> Rasgo:
-    def distancia(m: Muestra, i: int, j: int) -> float:
-        p, q = m.imagen[i], m.imagen[j]
-        return math.hypot((p[0] - q[0]) * 16 / 9, p[1] - q[1])
-
-    return lambda m: distancia(m, a, b) / distancia(m, c, d)
-
-
 def _angulo(a: int, b: int, c: int) -> Rasgo:
     return lambda m: angulo(m.mundo[a], m.mundo[b], m.mundo[c])
 
 
-# Medidas candidatas. Las distancias se dividen por el tamaño de la mano.
+# Medidas candidatas, todas en 3D: las de la imagen plana cambian al girar la muñeca.
+# Las distancias se dividen por el tamaño de la mano.
 RASGOS: dict[str, dict[str, Rasgo]] = {
     PULGAR: {
         "doblez 3D": _angulo(2, 3, 4),
         "apertura 3D": _angulo(4, 2, 5),
         "punta-corazon 3D": _razon_mundo(4, 10, 0, 9),
-        "punta-corazon imagen": _razon_imagen(4, 10, 0, 9),
         "punta-indice 3D": _razon_mundo(4, 5, 0, 9),
     },
     MENIQUE: {
         "doblez 3D": _angulo(17, 18, 20),
         "alcance 3D": _razon_mundo(20, 0, 17, 0),
-        "alcance imagen": _razon_imagen(20, 0, 17, 0),
     },
 }
 
@@ -86,15 +77,17 @@ class Regla:
 
 
 def ajustar(nombre: str, si: Sequence[float], no: Sequence[float]) -> Regla:
-    """Umbral con mejor acierto medio; si empatan varios, el del centro."""
-    signo = 1 if statistics.median(si) >= statistics.median(no) else -1
-    a, b = np.array(si) * signo, np.array(no) * signo
-    valores = np.unique(np.concatenate([a, b]))
-    cortes = (valores[1:] + valores[:-1]) / 2 if len(valores) > 1 else valores
-    aciertos = np.array([((a > c).mean() + (b <= c).mean()) / 2 for c in cortes])
-    mejores = cortes[aciertos >= aciertos.max() - 1e-9]
-    centro = (mejores[0] + mejores[-1]) / 2 if len(mejores) < 3 else mejores[len(mejores) // 2]
-    return Regla(nombre, float(centro) * signo, signo, float(aciertos.max()))
+    """Umbral a medio camino entre las dos medianas.
+
+    Buscar el corte con más aciertos era peor: las reacciones tardías, etiquetadas como dedo
+    levantado cuando aún no lo está, lo arrastraban hacia el reposo y causaban falsos.
+    """
+    arriba, abajo = statistics.median(si), statistics.median(no)
+    signo = 1 if arriba >= abajo else -1
+    umbral = (arriba + abajo) / 2
+    bien_si = sum((v - umbral) * signo > 0 for v in si) / len(si)
+    bien_no = sum((v - umbral) * signo <= 0 for v in no) / len(no)
+    return Regla(nombre, umbral, signo, (bien_si + bien_no) / 2)
 
 
 def _holgura(si: Sequence[float], no: Sequence[float]) -> float:
@@ -159,6 +152,27 @@ def evaluar_dedo(dedo: str, muestras: Sequence[Muestra]) -> Dedo:
             else:
                 fases_quieto, quieto = fases_quieto + 1, quieto + (n > 0)
     return Dedo((reglas[0], reglas[1]), intentos, detectados, quieto, fases_quieto, moviendo)
+
+
+def desvios_al_retroceder(
+    muestras: Sequence[Muestra], tiempos: Sequence[float], dedo: str, regla: Regla, atras: float
+) -> list[float]:
+    """Px entre dónde estaba el puntero antes del gesto y dónde haría clic.
+
+    El clic se confirma en un instante, pero se coloca donde estaba el puntero `atras`
+    segundos antes. La referencia es la posición de 0,6 a 0,9 s antes. @spec REQ-15
+    """
+    rasgo, zona = RASGOS[dedo][regla.rasgo], Zona(ancho=0.5, alto=0.5)
+    puntos = [a_pixeles(zona.a_pantalla(m.imagen[PUNTA_INDICE]), (1920, 1080)) for m in muestras]
+    salida, seguidos = [], 0
+    for m, t in zip(muestras, tiempos):
+        seguidos = seguidos + 1 if (rasgo(m) - regla.umbral) * regla.signo > 0 else 0
+        antes = [p for p, s in zip(puntos, tiempos) if t - 0.9 <= s <= t - 0.6]
+        if seguidos == CONFIRMAR and m.clase == dedo and len(antes) > 3:
+            clic = puntos[min(range(len(tiempos)), key=lambda k: abs(tiempos[k] - (t - atras)))]
+            centro = [statistics.median(p[eje] for p in antes) for eje in (0, 1)]
+            salida.append(math.dist(clic, centro))
+    return salida
 
 
 def recortar(muestras: Sequence[Muestra]) -> list[Muestra]:

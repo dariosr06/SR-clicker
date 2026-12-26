@@ -76,6 +76,36 @@ def test_si_no_se_distinguen_el_analisis_lo_dice(dedo: str) -> None:
     assert r.detectados < 7 or r.falsos_quieto + r.falsos_moviendo > 3
 
 
+@pytest.mark.parametrize("dedo", [d.PULGAR, d.MENIQUE])
+def test_reaccionar_tarde_no_estropea_el_umbral(dedo: str) -> None:
+    """En la mitad de los intentos el dedo sube 0,3 s tarde, como en la prueba de Dario. @spec REQ-15"""
+    azar = np.random.default_rng(5)
+    tarde = [
+        d.Muestra(m.fase, m.clase, m.intento, m.t, *mano(d.REPOSO, azar, 0.002))
+        if m.clase in (d.PULGAR, d.MENIQUE) and m.t < 1.2 - 0.3 * (m.intento % 2)
+        else m
+        for m in grabacion()
+    ]
+    r = d.evaluar_dedo(dedo, d.recortar(tarde))
+    assert (r.detectados, r.falsos_quieto, r.falsos_moviendo) == (8, 0, 0)
+
+
+def test_retroceder_quita_el_desvio_que_causa_el_gesto() -> None:
+    """El dedo empieza a desviar el índice 0,1 s antes de confirmarse. @spec REQ-15"""
+    regla = d.Regla("punta-corazon 3D", 0.7, 1, 1.0)
+    azar = np.random.default_rng(6)
+    muestras, tiempos = [], [k / 30 for k in range(60)]
+    for t in tiempos:
+        imagen, mundo = mano(d.PULGAR if t >= 1.5 else d.REPOSO, azar, 0)
+        imagen = [(x + (0.02 if t >= 1.45 else 0), y) for x, y in imagen]
+        muestras.append(d.Muestra(0, d.PULGAR, 0, t, imagen, mundo))
+    sin_mover, atras = (
+        d.desvios_al_retroceder(muestras, tiempos, d.PULGAR, regla, s) for s in (0.0, 0.25)
+    )
+    assert sin_mover[0] > 60
+    assert atras == [0]
+
+
 def test_ve_que_el_menique_arrastra_al_anular() -> None:
     """@spec REQ-12"""
     normal = d.recortar(grabacion())
