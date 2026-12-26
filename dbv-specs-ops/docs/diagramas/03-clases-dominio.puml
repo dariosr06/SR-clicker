@@ -3,24 +3,24 @@
 skinparam shadowing false
 hide empty members
 class ImagePoint <<valor>> {
-  x: f32
-  y: f32
+  x: float
+  y: float
 }
 class ScreenNorm <<valor>> {
-  x: f32
-  y: f32
+  x: float
+  y: float
   clamped(): ScreenNorm
   to_px(s: ScreenSize): ScreenPx
 }
 class ScreenPx <<valor>> {
-  x: i32
-  y: i32
+  x: int
+  y: int
 }
 class HandObservation {
-  landmarks: [ImagePoint; 21]
+  landmarks: tuple[ImagePoint, ...]
   handedness: Handedness
-  confidence: f32
-  captured_at: Instant
+  confidence: float
+  captured_at: float
   index_tip(): ImagePoint
 }
 enum Handedness {
@@ -29,39 +29,48 @@ enum Handedness {
 }
 class PointingPose {
   thresholds: PoseThresholds
-  is_pointing(hand): bool
+  is_pointing(fingers): bool
 }
 interface PointerMapper {
-  map(p: ImagePoint): Option<ScreenNorm>
+  map(p: ImagePoint): ScreenNorm | None
 }
 class ZoneMapper {
   zone: ActiveZone
   mirror: bool
 }
 class HomographyMapper {
-  matrix: Matrix3
+  matrix: ndarray
   from_corners(points, targets): Result
-  error_at(p, target): f32
+  error_at(p, target): float
 }
 class ActiveZone <<valor>> {
   center: ImagePoint
-  width: f32
-  height: f32
+  width: float
+  height: float
 }
-class OneEuroFilter2D {
-  fc_min: f32
-  beta: f32
-  d_cutoff: f32
+class PointSmoother {
+  fc_min: float
+  beta: float
   filter(p, t): ScreenNorm
   reset()
 }
-class LowPass {
-  last: Option<f32>
-  apply(x, alpha): f32
+class "OneEuroFilter" as Lib <<librería>>
+class FingerState <<valor>> {
+  thumb: bool
+  index: bool
+  middle: bool
+  ring: bool
+  pinky: bool
+  from_hand(hand): FingerState
+}
+class GestureInterpreter <<v0.2>> {
+  bindings: dict[Finger, MouseAction]
+  update(fingers, state, now): list[MouseAction]
+  release_all(): list[MouseAction]
 }
 class ControlStateMachine {
   state: ControlState
-  grace_ms: u32
+  grace_ms: int
   on_event(e: ControlEvent): ControlState
 }
 enum ControlState {
@@ -73,9 +82,9 @@ enum ControlState {
   Failed
 }
 class CursorArbiter {
-  last_requested: Option<ScreenPx>
-  previous: Option<ScreenPx>
-  tolerance_px: i32
+  last_requested: ScreenPx | None
+  previous: ScreenPx | None
+  tolerance_px: int
   judge(actual, now): CursorVerdict
 }
 enum CursorVerdict {
@@ -85,7 +94,7 @@ enum CursorVerdict {
 }
 class Reacquisition {
   offset: ScreenNorm
-  started_at: Instant
+  started_at: float
   begin(from, to, now)
   apply(p, now): ScreenNorm
 }
@@ -103,11 +112,13 @@ HandObservation --> Handedness
 PointerMapper <|.. ZoneMapper
 PointerMapper <|.. HomographyMapper
 ZoneMapper *-- ActiveZone
-OneEuroFilter2D *-- "4" LowPass
+PointSmoother *-- "2" Lib
+PointingPose ..> FingerState
+GestureInterpreter ..> FingerState
 ControlStateMachine --> ControlState
 CursorArbiter --> CursorVerdict
 PointerController *-- ControlStateMachine
-PointerController *-- OneEuroFilter2D
+PointerController *-- PointSmoother
 PointerController *-- CursorArbiter
 PointerController *-- Reacquisition
 PointerController *-- PointingPose

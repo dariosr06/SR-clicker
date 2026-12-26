@@ -11,8 +11,8 @@
 - **Description:** Puntero de Windows controlado con el dedo índice ante una cámara
 - **Author / Company:** Dario
 - **License:** MIT
-- **Languages:** Rust (aplicación), Python (mediciones y referencia). Documentación en español
-- **Technologies / Stack:** ONNX Runtime (`ort`), modelos de mano de MediaPipe, nokhwa, SendInput (`windows`), egui/eframe; Python 3.12 + mediapipe + OpenCV en `lab/`
+- **Languages:** Python. Documentación en español
+- **Technologies / Stack:** Python 3.12, mediapipe, OpenCV, OneEuroFilter, pydantic, PySide6-Essentials (propuesta), SendInput y RegisterHotKey con ctypes; pytest
 - **Agent Readiness (Web):** Not Applicable
 - **Desktop AI Assistant (Local/Cloud/ACP):** No
 - **Nivel de comprobaciones:** Mínimo
@@ -104,10 +104,8 @@ Use the fields above to generate it. Always include the framework credit line.
 
 ## Versiones objetivo
 <!-- Opcional — ver docs/FRESHNESS.md. `dep-audit.py` las contrasta con los manifiestos. -->
-- Python 3.12; mediapipe 1.5
-- Rust estable, versión por fijar en F1
-- ort 2.0.0-rc.15 (candidata: fijar versión exacta); nokhwa 0.10; windows 0.101; eframe 0.38; global-hotkey 0.11; tray-icon 0.29
-- Consultadas el 2026-12-26 en crates.io y PyPI
+- Python 3.12; mediapipe 1.5; opencv-contrib-python 5.1; OneEuroFilter 0.2; pydantic 2.14; PySide6-Essentials 6.12
+- Consultadas el 2026-12-26 en PyPI
 
 ## Seguridad
 <!-- Opcional — ver docs/SECURITY.md. Comandos de escáneres que quieres ejecutar en /code-simplify; la IA pide confirmación antes de ejecutarlos. -->

@@ -67,12 +67,14 @@ Prioridad: **[M]** imprescindible para v0.1 · **[D]** debería estar, se recort
 - [ ] **REQ-09 · [M] Calibración guiada:** cuatro esquinas y un punto de comprobación (CU-03). *Aceptación:* rechaza zonas cruzadas o con un lado menor del 15 % de la imagen; la calibración solo vale para la cámara y resolución con que se hizo; el error en el punto central es de 60 px o menos.
 - [ ] **REQ-10 · [M] Vista previa y estado:** ventana con la imagen, los puntos de la mano, la zona activa y el estado actual. *Aceptación:* cada estado se distingue por texto, no solo por color.
 - [ ] **REQ-11 · [M] Métricas:** mide y guarda tiempo por etapa, temblor y puntería. *Aceptación:* genera un CSV con el que se comprueban RNF-01 a RNF-04.
-- [ ] **REQ-12 · [D] Pose de señalar:** solo controla cuando el índice está extendido y los demás dedos recogidos. *Aceptación:* escribiendo 60 s en el teclado ante la cámara, el puntero no se mueve. Son reglas geométricas, sin entrenamiento.
+- [ ] **REQ-12 · [M] Pose de señalar:** solo controla con el índice extendido y el corazón y el anular recogidos. El pulgar y el meñique quedan libres, reservados para los clics de v0.2. *Aceptación:* escribiendo 60 s en el teclado ante la cámara, el puntero no se mueve; levantar el pulgar o el meñique no corta el control. Son reglas geométricas, sin entrenamiento.
 - [ ] **REQ-13 · [D] Ajustes persistentes:** cámara, suavizado, zona y tecla se guardan. *Aceptación:* siguen tras reiniciar; un fichero dañado no impide arrancar y se vuelve a los valores por defecto.
 - [ ] **REQ-14 · [D] Mano preferente:** con dos manos en la imagen, sigue la elegida. *Aceptación:* no salta de una a otra.
-- [ ] **REQ-15 · [P] Clic, arrastre y desplazamiento** con gestos.
+- [ ] **REQ-15 · [P] Clic y arrastre (v0.2):** levantar el pulgar es el botón izquierdo y levantar el meñique, el derecho; mantenerlo levantado mantiene el botón pulsado, para arrastrar. *Aceptación:* 95 % de aciertos en 40 intentos por dedo, como mucho un clic falso por minuto y 10 px de desvío del puntero al hacer clic. Al pausar, perder la mano, ceder al ratón o fallar algo, se suelta cualquier botón pulsado.
 - [ ] **REQ-16 · [P] Clasificador de gestos entrenado**, solo si las reglas geométricas no bastan.
 - [ ] **REQ-17 · [P] Varios monitores.**
+- [ ] **REQ-18 · [P] Gestos personalizables (v0.2):** el usuario elige qué acción hace cada dedo, o ninguna. *Aceptación:* se cambia en Ajustes sin reiniciar, avisa si dos dedos hacen lo mismo y se puede volver a los valores por defecto.
+- [ ] **REQ-19 · [P] Desplazamiento** con un gesto por definir.
 
 ## ⚙️ 5. Requisitos no funcionales
 
@@ -90,7 +92,7 @@ Los umbrales de RNF-01 a RNF-07 son **propuestas**, orientadas por las fuentes d
 - [ ] **RNF-03 · Precisión útil:** apuntar a círculos y confirmar con la barra espaciadora usando la otra mano, para no mezclar el clic con el puntero.
 - [ ] **RNF-04 · Errores:** porcentaje de confirmaciones fuera del círculo.
 - [ ] **RNF-05 · Latencia propia:** desde que llega el fotograma hasta que se mueve el puntero, P95 ≤ 33 ms. Es la parte que depende de nosotros; por encima de eso se pierden fotogramas a 30 fps.
-- [ ] **RNF-06 · Recursos:** ≤ 300 MB de memoria y ≤ 25 % de CPU total con el control activo. El PC tiene 8 GB. En pausa no se ejecuta el modelo.
+- [ ] **RNF-06 · Recursos:** memoria de 300 MB como objetivo y 500 MB como límite, y ≤ 25 % de CPU total con el control activo. El PC tiene 8 GB. En pausa no se ejecuta el modelo. Superar el límite obliga a aligerar la ventana o a reconsiderar Rust.
 - [ ] **RNF-07 · Estabilidad de ejecución:** 60 minutos sin cierres ni crecimiento continuo de memoria.
 - [ ] **RNF-08 · Privacidad:** las imágenes se procesan en memoria; no se guardan ni salen del equipo. La aplicación no usa la red. Grabar para pruebas exige una acción expresa y queda en una carpeta ignorada por git.
 - [ ] **RNF-09 · Control del usuario:** ningún fallo puede dejar el puntero secuestrado. Ante un error, el control pasa a pausa.
@@ -118,18 +120,20 @@ Los umbrales de RNF-01 a RNF-07 son **propuestas**, orientadas por las fuentes d
 | R2 | El modelo es menos preciso en las puntas de los dedos | Más temblor justo donde apuntamos | Filtro ajustado, probar a combinar punta y articulación anterior, zona no demasiado pequeña |
 | R3 | Zona activa pequeña: con el 40 % de una imagen de 640 px, cada píxel de error son 7,5 px en pantalla | Temblor | Captura a 1280×720 y zona ajustable |
 | R4 | Fatiga del brazo | Abandono | RNF-11, mapeo sin exigir recorridos grandes, pausa sencilla |
-| R5 | Aprender Rust y visión a la vez | Proyecto bloqueado | Fases con salida clara y una referencia que funciona antes de portar |
+| R5 | Python gasta más memoria que Rust | El PC va justo con 8 GB | Medirla en F0 y al añadir la ventana; límite en RNF-06 |
 | R6 | Sin admin, Windows ignora la entrada en ventanas elevadas **y no avisa** | Parece un fallo del programa | Comparar la posición pedida con la real y avisar |
 | R7 | Privacidad: cámara encendida | Pérdida de confianza | RNF-08 y estado siempre visible |
+| R8 | El meñique arrastra al anular al levantarse, y el pulgar relajado tiende a separarse | Clics falsos o cortes del control en v0.2 | Medirlo en F0.7 con una grabación corta, antes de fijar los gestos |
 
 ## ❓ 8. Preguntas abiertas
 
 - [x] ¿Qué mueve el puntero? → El dedo índice (Dario, 2026-12-26).
 - [x] ¿Dónde se usa? → Sentado en el escritorio (Dario, 2026-12-26).
-- [x] ¿Qué tecnología? → Mediciones en Python y aplicación en Rust (Dario, 2026-12-26).
+- [x] ¿Qué tecnología? → v0.1 entera en Python, con lo que MediaPipe ya ofrece (Dario, 2026-12-26; sustituye a «Rust es la aplicación»).
+- [x] ¿Qué gestos harán clic? → Pulgar, izquierdo; meñique, derecho; personalizables (Dario, 2026-12-26). Llegan en v0.2.
 - [ ] ¿Cuánto retardo añade Iriun? → Se resuelve en F0.
-- [ ] ¿La conversión ONNX del modelo da los mismos puntos que el original? → Se resuelve en F2.
-- [ ] ¿Posición absoluta o relativa? → v0.1 usa absoluta; se compara al final si no se llega a RNF-03.
+- [ ] ¿Se distinguen bien pulgar y meñique levantados mientras se señala? → Se resuelve en F0.7.
+- [x] ¿Posición absoluta o relativa? → Absoluta. El temblor se afina al final (Dario, 2026-12-26); solo entonces se compara con la relativa si no se llega a RNF-01 o RNF-03.
 
 ## 🧪 9. Criterios de evaluación
 

@@ -9,38 +9,40 @@
 
 ## 🛠 Stack
 
+Criterio: usar lo que ya existe antes de programarlo.
+
 | Capa | Tecnología | Por qué |
 | --- | --- | --- |
-| Aplicación | Rust estable | Un ejecutable, memoria contenida e hilos comprobados al compilar |
-| Modelo | Mano de MediaPipe en ONNX, con `ort` en CPU | Ya entrenado, Apache 2.0 |
-| Cámara | `nokhwa` (Media Foundation) | Sin instalar OpenCV |
-| Puntero | `SendInput` con `windows` | Sirve también para los clics de v0.2 |
-| Ventana | `egui/eframe` | Vídeo en vivo sin navegador incrustado |
-| Tecla global y bandeja | `global-hotkey`, `tray-icon` | Pausa desde cualquier aplicación |
-| Ajustes | TOML con `serde` | Legible y editable |
-| Medición y referencia | Python 3.12, `mediapipe`, OpenCV, en `lab/` | Vía oficial del modelo; no se distribuye |
-| Tests | `cargo test`; `pytest` en `lab/` | — |
+| Lenguaje | Python 3.12 | MediaPipe oficial |
+| Mano | `mediapipe`, Hand Landmarker en modo en directo | Ya entrenado; hace detección, seguimiento y descarte de fotogramas |
+| Cámara y homografía | OpenCV | Lo instala `mediapipe` |
+| Suavizado | `OneEuroFilter` | Librería de los autores del filtro |
+| Puntero y tecla global | `SendInput` y `RegisterHotKey`, con `ctypes` | Sin instalar nada; la tecla no espía el teclado |
+| Ventana y bandeja | `PySide6-Essentials`, **propuesta** | Vídeo, bandeja y pantalla completa. Si F0 muestra que falta memoria, Tkinter |
+| Ajustes | JSON validado con `pydantic` | Un fichero dañado no impide arrancar |
+| Tests | `pytest` | — |
 
-Las versiones están en `project.config.md`. `ort` no tiene versión estable: se fija la exacta.
+Versiones en `project.config.md`. Rust queda descartado para v0.1 (REJECTED-04 en `memory.md`).
 
 ## 📂 Estructura prevista
 
 ```text
 sr-clicker/
-├── lab/                  # Python: medir, ajustar y servir de referencia
-├── models/               # Script de descarga y huellas; los .onnx no se versionan
-├── src/
+├── pyproject.toml
+├── lab/                  # F0: medir cámara, modelo y puntero
+├── models/               # Script de descarga y huella; el modelo no se versiona
+├── src/sr_clicker/
 │   ├── domain/           # Cálculo del puntero. Sin cámara, modelo ni Windows
 │   ├── application/      # Bucle de control, calibración, métricas y puertos
-│   ├── infrastructure/   # nokhwa, ort, SendInput, TOML, tecla y bandeja
-│   └── ui/               # Vistas de egui
-├── tests/                # Integración con grabaciones y puntero falso
+│   ├── infrastructure/   # OpenCV, MediaPipe, SendInput, JSON y tecla
+│   └── ui/               # Ventana
+├── tests/                # Con grabaciones y puntero falso
 └── dbv-specs-ops/
 ```
 
-**Regla de dependencias:** `ui` e `infrastructure` conocen a `application`, y esta a `domain`. `domain` no conoce a nadie. Así el puntero se prueba sin cámara (RNF-13) y se puede cambiar `nokhwa` u `ort` sin tocar el resto.
+**Regla de dependencias:** `ui` e `infrastructure` conocen a `application`, y esta a `domain`. `domain` no conoce a nadie: solo hace cálculos, y para ellos puede usar `numpy`, `OneEuroFilter` y la homografía de OpenCV. Así el puntero se prueba sin cámara (RNF-13).
 
-Rust no tiene clases: en los diagramas, «clase» es un `struct` con sus métodos e «interfaz» es un `trait`.
+En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son `dataclass` inmutables.
 
 ## 🧩 Clases y responsabilidades
 
@@ -50,11 +52,13 @@ Rust no tiene clases: en los diagramas, «clase» es un `struct` con sus método
 |---|---|---|
 | `HandObservation` | Los 21 puntos, mano, confianza e instante de captura | REQ-02 |
 | `ImagePoint`, `ScreenNorm`, `ScreenPx` | Tres tipos distintos para no mezclar coordenadas de imagen, de pantalla de 0 a 1 y píxeles | REQ-03 |
-| `PointingPose` | Decide si la mano está señalando, por geometría | REQ-12 |
+| `FingerState` | Qué dedos están levantados, por geometría | REQ-12, REQ-15 |
+| `PointingPose` | Señala si el índice está levantado y corazón y anular recogidos. No mira pulgar ni meñique | REQ-12 |
+| `GestureInterpreter` *(v0.2)* | De dedos levantados a botones, según lo que elija el usuario; suelta los botones ante cualquier pausa | REQ-15, REQ-18 |
 | `PointerMapper` | Interfaz: de punto de imagen a pantalla | REQ-03 |
 | `ZoneMapper` | Zona rectangular por defecto | REQ-08 |
 | `HomographyMapper` | Zona calibrada con cuatro esquinas; rechaza puntos fuera de su rango válido | REQ-09 |
-| `OneEuroFilter2D`, `LowPass` | Suavizado según la velocidad | REQ-04 |
+| `PointSmoother` | Un `OneEuroFilter` de la librería para cada eje | REQ-04 |
 | `Reacquisition` | Transición de 150 ms al recuperar la mano | REQ-05 |
 | `CursorArbiter` | Compara la posición pedida con la real: es nuestra, la movió el ratón o Windows la bloqueó | REQ-07, R6 |
 | `ControlStateMachine` | Estados y transiciones válidas | REQ-05, REQ-06, REQ-07 |
@@ -65,7 +69,6 @@ Rust no tiene clases: en los diagramas, «clase» es un `struct` con sus método
 | Clase | Responsabilidad | Requisitos |
 |---|---|---|
 | `ControlLoop` | Hilos y paso de cada fotograma; ante un error o imagen congelada, pausa | REQ-01, REQ-03, REQ-06, RNF-05, RNF-09 |
-| `LatestFrame` | Guarda solo el último fotograma | RNF-02 |
 | `UiSnapshot` | Copia de solo lectura para pintar la ventana | REQ-10 |
 | `CalibrationSession` | Objetivos, muestras y validación | REQ-09 |
 | `MetricsRecorder` | Tiempos, temblor y CSV | REQ-11 |
@@ -78,13 +81,10 @@ Rust no tiene clases: en los diagramas, «clase» es un `struct` con sus método
 
 | Clase | Responsabilidad | Requisitos |
 |---|---|---|
-| `NokhwaCamera` / `ReplaySource` | Cámara real / grabación para tests | REQ-01, RNF-13 |
-| `OnnxHandTracker` | Decide si buscar la palma o reutilizar el recorte anterior, y qué mano seguir | REQ-02, REQ-14 |
-| `PalmDetector`, `AnchorDecoder`, `NonMaxSuppression` | Encontrar la palma y quitar detecciones repetidas | REQ-02 |
-| `RotatedRoi` | Recorte girado y vuelta a coordenadas de la imagen | REQ-02 |
-| `LandmarkModel` | Los 21 puntos a partir del recorte | REQ-02 |
+| `OpenCvCamera` / `ReplaySource` | Cámara real / grabación para tests | REQ-01, RNF-13 |
+| `MediaPipeHandTracker` | Envía fotogramas a MediaPipe, convierte su respuesta en `HandObservation` y elige la mano preferente | REQ-02, REQ-14 |
 | `WindowsPointer` / `FakePointer` | Puntero real / falso para tests | REQ-03, RNF-13 |
-| `TomlSettingsStore` | Leer y guardar ajustes | REQ-13 |
+| `JsonSettingsStore` | Leer y guardar ajustes | REQ-13 |
 | `GlobalHotkey`, `TrayIcon` | Pausar y ver el estado | REQ-06 |
 
 ## 🔄 Comportamiento
@@ -97,28 +97,34 @@ Rust no tiene clases: en los diagramas, «clase» es un `struct` con sus método
 
 ### Hilos
 
-Cuatro hilos: captura, visión, ventana y tecla global. La ventana es el hilo principal. La tecla tiene el suyo, con su propio bucle de mensajes de Windows, para que la pausa funcione aunque la ventana se bloquee.
+- **Captura:** lee la cámara y entrega cada fotograma a MediaPipe con `detect_async`. En pausa no lo entrega, así que el modelo no trabaja.
+- **MediaPipe:** responde en su propio hilo. Ahí se calcula y se mueve el puntero.
+- **Ventana:** el hilo principal.
+- **Tecla global:** un hilo con su bucle de mensajes de Windows, para que la pausa funcione aunque la ventana se bloquee.
 
-- **Sin colas.** Si la visión va lenta, se descarta el fotograma viejo. Una cola convertiría la lentitud en retardo creciente.
-- **La pausa es una variable atómica** que se consulta justo antes de mover el puntero. La escribe el hilo de la tecla, así que funciona aunque la visión o la ventana estén ocupadas; como mucho se cuela un movimiento. Si otra aplicación ya usa esa tecla y no se puede registrar, el control no se activa y se pide elegir otra.
+Reglas:
+
+- **Sin colas propias.** Si MediaPipe va ocupado, descarta fotogramas él mismo. Una cola convertiría la lentitud en retardo creciente.
+- **La pausa es un `threading.Event`** que se consulta justo antes de mover el puntero; como mucho se cuela un movimiento. Si otra aplicación ya usa la tecla y no se puede registrar, el control no se activa y se pide elegir otra.
+- **El GIL** (Python solo ejecuta código Python en un hilo a la vez) no debería estorbar: la cámara, el modelo y Windows trabajan en código nativo, fuera de él. Se comprueba en F0 y F2.
 
 ### Orden del cálculo
 
 `punto del índice → mapeo → límites → filtro One Euro → transición → píxeles (de 0 a ancho-1 y de 0 a alto-1)`
 
 - El filtro va **después** del mapeo, en coordenadas de pantalla de 0 a 1. Así `beta`, que depende de las unidades, no cambia al variar la resolución o la zona.
-- El modelo recibe la imagen **sin espejo**, porque invertirla cambia mano izquierda por derecha. El espejo se aplica al mapear y al dibujar la vista previa, y se guarda por cámara, porque algunas ya entregan la imagen invertida. Qué mano devuelve cada modelo se comprueba en F0.1 y F2.5.
+- El modelo recibe la imagen **sin espejo**, porque invertirla cambia mano izquierda por derecha. El espejo se aplica al mapear y al dibujar la vista previa, y se guarda por cámara, porque algunas ya entregan la imagen invertida. MediaPipe 1.5 documenta que con la imagen en espejo la mano sale cambiada; se comprueba con Iriun en F0.1.
 - **La homografía solo vale cerca de la zona calibrada.** Lejos de ella el denominador se acerca a cero o cambia de signo y el puntero saltaría al lado opuesto. Si no es válido, o el resultado no es un número finito, no se mueve.
 - **El árbitro admite 3 px de diferencia** entre lo pedido y lo real, porque `SendInput` trabaja de 0 a 65535 y redondea.
 - El instante es el de captura, no el de proceso: el filtro lo necesita para calcular bien la velocidad.
 
 ### Errores
 
-`Result` con errores tipados en toda operación de cámara, modelo, puntero y disco. Sin `unwrap` ni `expect` fuera del arranque y los tests. Cada error que vea el usuario dice qué ha pasado y qué puede hacer.
+`Ok` o `Err` tipados en toda operación de cámara, modelo, puntero y disco, como pide dbv. Sin `except` genéricos. Cada error que vea el usuario dice qué ha pasado y qué puede hacer.
 
 ### Privacidad y seguridad
 
-La aplicación no abre conexiones de red. Los modelos se descargan al preparar el proyecto, con un script que comprueba su huella SHA-256. No pide permisos de administrador.
+La aplicación no abre conexiones de red. El modelo se descarga al preparar el proyecto, con un script que comprueba su huella SHA-256. No pide permisos de administrador.
 
 ## ⏱ Presupuesto de latencia
 
@@ -142,13 +148,12 @@ El puntero **no requiere entrenamiento**. Entrenar solo entra en juego con los g
 | Fase | Versión | Qué se hace | Se pasa si |
 |---|---|---|---|
 | **M0** Medir | v0.1 (F0) | Ejecutar el modelo oficial sobre grabaciones propias | Detección ≥ 95 % (REQ-02) y tiempo dentro de RNF-05 |
-| **M1** Convertir | v0.1 (F2) | Ejecutar la versión ONNX en Rust y compararla, imagen a imagen, con la oficial | La punta del índice difiere ≤ 2 px de mediana y ≤ 5 px en P95, a 1280×720. Además, en vídeo, con el recorte reutilizado, el temblor no supera en más del 10 % al oficial |
-| **M2** Reglas | v0.2 | Gestos por distancias y ángulos entre puntos, con confirmación durante varios fotogramas | ≥ 95 % de gestos acertados y ≤ 1 falso por minuto |
-| **M3** Datos | v0.2, si M2 falla | Reunir ejemplos de varias personas: señalar, pinza, palma, puño y **ninguno** | Al menos 5 personas y todas las clases cubiertas |
-| **M4** Entrenar | v0.2, si M2 falla | Regresión logística como base y después una red pequeña sobre los 21 puntos | Mejora a M2 en personas que no estaban en el entrenamiento |
-| **M5** Integrar | v0.2, si M4 gana | Exportar a ONNX y añadirlo detrás de una interfaz | Cumple RNF-05 |
+| **M1** Reglas | v0.2 | Detectar pulgar y meñique levantados por distancias y ángulos, con confirmación durante varios fotogramas | Se cumple REQ-15 |
+| **M2** Datos | v0.2, si M1 falla | Reunir ejemplos de varias personas: señalar, señalar con pulgar, señalar con meñique y **ninguno** | Al menos 5 personas y todas las clases cubiertas |
+| **M3** Entrenar | v0.2, si M1 falla | Regresión logística como base y después una red pequeña sobre los 21 puntos | Mejora a M1 en personas que no estaban en el entrenamiento |
+| **M4** Integrar | v0.2, si M3 gana | Añadirlo detrás de la misma interfaz que las reglas | Cumple RNF-05 y REQ-15 |
 
-Reglas para M3 y M4:
+Reglas para M2 y M3:
 
 - **Entrada:** no son imágenes, sino los 21 puntos centrados en la muñeca, escalados por el tamaño de la palma y con la mano izquierda reflejada. Con eso basta un modelo diminuto y pocos datos.
 - **Separar por persona, no por fotograma.** Dos fotogramas seguidos son casi iguales: si uno entrena y el otro evalúa, el resultado sale falsamente bueno. Con pocas personas se entrena dejando fuera a una cada vez y se dan los resultados de cada una; con cinco, una mejora pequeña puede ser casualidad.
@@ -156,12 +161,21 @@ Reglas para M3 y M4:
 - **Datos públicos:** [HaGRIDv2](https://github.com/hukenovs/hagrid) es la opción principal (variante de CC BY-SA 4.0; hay que leer su licencia antes). FreiHAND e InterHand no permiten uso comercial.
 - Reentrenar el modelo de los 21 puntos **no está previsto**: exige muchos más datos y no hay indicio de que haga falta.
 
+## 🖱 Clics en v0.2
+
+Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se podrán cambiar. No se construye en v0.1, pero condiciona el diseño desde ahora:
+
+- La pose de señalar **no mira** el pulgar ni el meñique. Si exigiera tenerlos recogidos, cada clic pararía el puntero.
+- Separar «qué dedos están levantados» (`FingerState`) de «qué hace cada uno» (`GestureInterpreter`) es lo que permite personalizarlo.
+- Un botón pulsado nunca puede quedarse así: pausa, pérdida de la mano, cesión al ratón y errores lo sueltan.
+- Dudas que mide F0.7: el meñique suele arrastrar al anular, y el pulgar relajado se separa solo.
+
 ## 🔗 Integraciones externas
 
-Ninguna en ejecución. Al preparar el proyecto: crates.io, PyPI y los modelos de [OpenCV Zoo](https://github.com/opencv/opencv_zoo).
+Ninguna en ejecución. Al preparar el proyecto: PyPI y el modelo oficial de MediaPipe.
 
 ## 🤖 Arnés del agente
 
 - **Contexto:** `CLAUDE.md` y `AGENTS.md` remiten a `dbv-specs-ops/`. Sin MCP propios.
 - **Límite:** un agente no enciende la cámara ni mueve el puntero real sin que Dario lo pida; los tests usan `ReplaySource` y `FakePointer`.
-- **Comprobaciones:** nivel mínimo. `cargo fmt`, `cargo clippy` y `cargo test` antes de cada commit con código.
+- **Comprobaciones:** nivel mínimo. `pytest` y `dbv-lint.py` antes de cada commit con código.

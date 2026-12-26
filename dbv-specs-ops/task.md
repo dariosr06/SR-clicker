@@ -3,7 +3,7 @@
 ## Contexto del Proyecto (Context Snapshot)
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
 * **Estado actual**: `/spec` y `/plan` redactados, pendientes de la aprobación de Dario. No hay código.
-* **Última decisión técnica**: Python para medir (F0) y Rust para la aplicación.
+* **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
 * **Próximo paso**: aprobar o corregir la especificación y el plan; después, F0.1.
 
 ## Checklist de Tareas
@@ -14,11 +14,11 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 - [x] **Especificación** — [docs/SPECIFICATIONS.md](docs/SPECIFICATIONS.md)
 - [x] **Arquitectura, clases y diagramas** — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [ ] **Aprobación de Dario**
-- [ ] **F0 · Medir y ajustar en Python** — REQ-01 a REQ-04, REQ-06, REQ-08, RNF-01 a RNF-06
-- [ ] **F1 · Dominio en Rust** — REQ-03 a REQ-09, REQ-12
-- [ ] **F2 · Visión en Rust** — REQ-02, REQ-14, RNF-14
-- [ ] **F3 · Aplicación** — REQ-01, REQ-03, REQ-06, REQ-09, REQ-10, REQ-13
-- [ ] **F4 · Evaluar y cerrar** — REQ-11, RNF-01 a RNF-07, RNF-12
+- [ ] **F0 · Medir y mover el puntero** — REQ-01 a REQ-04, REQ-06, REQ-08, REQ-12, RNF-01 a RNF-06
+- [ ] **F1 · Dominio** — REQ-03 a REQ-09, REQ-12
+- [ ] **F2 · Aplicación** — REQ-01 a REQ-03, REQ-06, REQ-07, REQ-09, REQ-10, REQ-13, REQ-14
+- [ ] **F3 · Afinar, evaluar y cerrar** — REQ-11, RNF-01 a RNF-07, RNF-12, RNF-14
+- [ ] **v0.2 · Clics y gestos personalizables** — REQ-15, REQ-18
 
 ## 📚 Ciclos cerrados
 

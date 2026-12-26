@@ -14,7 +14,7 @@ colors:            # tema oscuro único en v0.1
   warning:    "#F2C14E"   # Pausado y Cedido al ratón
   error:      "#FF8A80"   # Error
 typography:
-  family: "la que trae egui"
+  family: "Segoe UI"
   body: 14px
   state: 20px
 spacing: [4, 8, 16, 24]

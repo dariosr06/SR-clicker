@@ -2,7 +2,7 @@
 !pragma layout smetana
 skinparam shadowing false
 skinparam componentStyle rectangle
-package "ui (eframe)" {
+package "ui" {
   [SrClickerApp] as App
 }
 package "application" {
@@ -13,18 +13,19 @@ package "application" {
 }
 package "domain (sin E/S)" {
   [PointerController] as Ctrl
-  [OneEuroFilter2D] as Filt
+  [PointSmoother] as Filt
   [PointerMapper] as Map
   [PointingPose] as Pose
+  [FingerState] as Fin
   [CursorArbiter] as Arb
   [Reacquisition] as Rea
   [ControlStateMachine] as SM
 }
 package "infrastructure" {
-  [NokhwaCamera] as Cam
-  [OnnxHandTracker] as Trk
+  [OpenCvCamera] as Cam
+  [MediaPipeHandTracker] as Trk
   [WindowsPointer] as Win
-  [TomlSettingsStore] as Store
+  [JsonSettingsStore] as Store
   [GlobalHotkey] as Key
 }
 App --> Loop
@@ -40,6 +41,7 @@ Loop --> Win : PointerDevice
 Ctrl --> Filt
 Ctrl --> Map
 Ctrl --> Pose
+Pose --> Fin
 Ctrl --> SM
 Ctrl --> Arb
 Ctrl --> Rea

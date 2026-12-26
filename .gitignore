@@ -1,6 +1,4 @@
-# Rust
-/target/
-# Python (experimentos y métricas)
+# Python
 .venv/
 venv/
 __pycache__/
@@ -10,7 +8,6 @@ __pycache__/
 *.mp4
 *.avi
 # Modelos descargados: se obtienen con script y se comprueban por huella
-/models/*.onnx
 /models/*.task
 # Sistema y editores
 Thumbs.db

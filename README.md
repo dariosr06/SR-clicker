@@ -11,7 +11,7 @@ Mueve el puntero de Windows con el dedo índice delante de una cámara.
 - Calibrar qué zona de la imagen equivale a la pantalla.
 - Medir su propia calidad: temblor, latencia y puntería.
 
-Los clics y los gestos llegarán en la versión 0.2. Las imágenes de la cámara no se guardan ni salen del equipo.
+Los clics llegarán en la versión 0.2: pulgar para el izquierdo y meñique para el derecho, personalizables. Las imágenes de la cámara no se guardan ni salen del equipo.
 
 ## Documentación
 
@@ -24,7 +24,7 @@ Los clics y los gestos llegarán en la versión 0.2. Las imágenes de la cámara
 
 ## Tecnología prevista
 
-Rust, ONNX Runtime y los modelos de mano de MediaPipe. Python solo para medir y como referencia.
+Python, MediaPipe y OpenCV.
 
 ## Licencia
 

@@ -3,72 +3,55 @@
 skinparam shadowing false
 hide empty members
 class ControlLoop
-package "application::ports" {
+package "application.ports" {
   interface FrameSource {
-    list(): Result<Vec<CameraInfo>>
+    list(): Result[list[CameraInfo]]
     open(id, format): Result
-    next_frame(): Result<Frame>
+    next_frame(): Result[Frame]
   }
   interface HandTracker {
-    track(f: Frame, preferred: Handedness): Result<Option<HandObservation>>
-    reset()
+    start(on_result)
+    submit(f: Frame): Result
+    stop()
   }
   interface PointerDevice {
-    screen_size(): Result<ScreenSize>
-    position(): Result<ScreenPx>
-    any_button_down(): Result<bool>
+    screen_size(): Result[ScreenSize]
+    position(): Result[ScreenPx]
+    any_button_down(): Result[bool]
     move_to(p: ScreenPx): Result
   }
   interface SettingsStore {
-    load(): Result<Settings>
+    load(): Result[Settings]
     save(s: Settings): Result
   }
 }
 package infrastructure {
-  class NokhwaCamera
+  class OpenCvCamera
   class ReplaySource
-  class OnnxHandTracker {
-    last_roi: Option<RotatedRoi>
+  class MediaPipeHandTracker {
+    preferred: Handedness
   }
-  class PalmDetector {
-    detect(img): Result<Vec<PalmCandidate>>
-  }
-  class AnchorDecoder {
-    decode(raw): Vec<PalmCandidate>
-  }
-  class NonMaxSuppression {
-    filter(c): Vec<PalmCandidate>
-  }
-  class RotatedRoi {
-    from_palm(p): RotatedRoi
-    from_landmarks(l): RotatedRoi
-    to_image(p): ImagePoint
-  }
-  class LandmarkModel {
-    infer(crop): Result<LandmarkOutput>
-  }
+  class FakeHandTracker
   class WindowsPointer
   class FakePointer
-  class TomlSettingsStore
+  class JsonSettingsStore
   class GlobalHotkey {
     register(keys): Result
   }
   class TrayIcon
 }
+class "HandLandmarker" as MP <<mediapipe>>
 ControlLoop o-- FrameSource
 ControlLoop o-- HandTracker
 ControlLoop o-- PointerDevice
 GlobalHotkey --> ControlLoop : set_active
 TrayIcon --> ControlLoop : set_active
-FrameSource <|.. NokhwaCamera
+FrameSource <|.. OpenCvCamera
 FrameSource <|.. ReplaySource
-HandTracker <|.. OnnxHandTracker
+HandTracker <|.. MediaPipeHandTracker
+HandTracker <|.. FakeHandTracker
 PointerDevice <|.. WindowsPointer
 PointerDevice <|.. FakePointer
-SettingsStore <|.. TomlSettingsStore
-OnnxHandTracker *-- PalmDetector
-OnnxHandTracker *-- LandmarkModel
-OnnxHandTracker *-- RotatedRoi
-PalmDetector *-- AnchorDecoder
-PalmDetector *-- NonMaxSuppression
+SettingsStore <|.. JsonSettingsStore
+MediaPipeHandTracker *-- MP
 @enduml

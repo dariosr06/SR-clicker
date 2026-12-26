@@ -98,7 +98,7 @@ La idea no es nueva. Lo que puede distinguir a SR Clicker es medir la calidad de
 
 | Requisito | ¿Lo cubre la propuesta? | Ajuste necesario |
 |---|---|---|
-| REQ-01 Captura | Probable | `nokhwa` descarta fps fraccionarios. Interfaz propia para poder pasar a Media Foundation directo |
+| REQ-01 Captura | Probable | OpenCV puede abrir la cámara por Media Foundation o DirectShow; probar las dos con Iriun |
 | REQ-02 Detección | Sí | Ninguno. Modelo ya entrenado |
 | REQ-03 y REQ-07 Puntero y cesión | Sí | `SendInput` directo; comparar posición pedida y real |
 | REQ-04, RNF-01 Temblor | Por comprobar | One Euro; capturar a 1280×720 |
@@ -106,20 +106,33 @@ La idea no es nueva. Lo que puede distinguir a SR Clicker es medir la calidad de
 | RNF-02 Latencia total | **En duda** | Depende de Iriun. Medir antes de construir |
 | RNF-03 y RNF-04 Puntería | Por comprobar | Banco de pruebas desde el principio |
 | RNF-05 Latencia propia ≤ 33 ms | Probable | Referencia externa de 16,7 ms de media y 25 ms P95, en un procesador más moderno |
-| RNF-06 Memoria ≤ 300 MB | Rust probable; Python dudoso | Medir los dos |
+| RNF-06 Memoria | Dudoso en Python | Medir; objetivo 300 MB, límite 500 MB |
 | RNF-14 Licencias | Sí | Incluir el aviso Apache 2.0 de los pesos |
 
 **Resultado:** las tecnologías son suficientes, con dos cambios sobre la idea inicial:
 
-1. **Medir antes de construir.** Una fase F0 corta en Python responde a R1 y deja una referencia fiable con la que comparar la versión en Rust.
+1. **Medir antes de construir.** Una fase F0 corta responde a R1 y ya deja un puntero que se mueve.
 2. **El entrenamiento sale del prototipo** y pasa a la fase de gestos, solo si las reglas no bastan.
 
-**Decisión de Dario (2026-12-26):** Python para medir en F0, Rust para la aplicación.
+**Decisión de Dario (2026-12-26):** primero eligió medir en Python y construir en Rust. Al ver que en Rust habría que reprogramar la detección de la mano, la cambió: **v0.1 entera en Python**. Los apartados 3 y 4 se conservan por si algún día se retoma Rust.
+
+### Piezas ya hechas que usa la versión en Python
+
+| Necesidad | Pieza | Nota |
+|---|---|---|
+| Mano y seguimiento | [`mediapipe`](https://pypi.org/project/mediapipe/) 1.5.0, Apache 2.0 | Su [modo en directo](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker) descarta fotogramas si va ocupado: no hace falta programar esa parte |
+| Cámara y homografía | OpenCV 5.1, Apache 2.0 | `mediapipe` ya lo instala |
+| Suavizado | [`OneEuroFilter`](https://pypi.org/project/OneEuroFilter/) 0.2.1, BSD | De los autores del filtro |
+| Validar ajustes | `pydantic` 2.14, MIT | — |
+| Ventana y bandeja | `PySide6-Essentials` 6.12, LGPL | Propuesta. Descarga de 82 MB. Tkinter, incluido en Python, es la alternativa si la memoria no alcanza |
+| Puntero y tecla global | `ctypes` con `SendInput` y `RegisterHotKey` | `pynput` instala un gancho que ve todas las teclas; `RegisterHotKey` solo recibe la nuestra |
+
+MediaPipe también trae un reconocedor de gestos ya entrenado, pero sus gestos son poses completas y no «índice más pulgar» o «índice más meñique». Para eso bastan reglas sobre los 21 puntos.
 
 ## 9. Sin verificar
 
 - Retardo, formatos y fps reales de Iriun.
 - Tiempo del modelo y memoria en este PC.
-- Igualdad entre los modelos ONNX y los originales.
-- Memoria de `eframe`.
+- Memoria de la ventana con PySide6.
+- Cómo descarta fotogramas el modo en directo cuando va ocupado: si procesa el más nuevo o el siguiente que llegue.
 - Postura oficial de Riot sobre la entrada simulada.

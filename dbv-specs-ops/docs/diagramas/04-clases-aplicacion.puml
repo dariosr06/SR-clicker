@@ -4,7 +4,7 @@ skinparam shadowing false
 hide empty members
 package ui {
   class SrClickerApp {
-    update(ctx)
+    run()
   }
   class PreviewView
   class CalibrationView
@@ -19,21 +19,17 @@ package application {
     apply(s: Settings)
     snapshot(): UiSnapshot
   }
-  class LatestFrame {
-    publish(f: Frame)
-    wait_next(timeout): Option<Frame>
-  }
   class UiSnapshot <<valor>> {
     state: ControlState
-    hand: Option<HandObservation>
+    hand: HandObservation | None
     preview: Image
     timings: StageTimings
-    notice: Option<UserNotice>
+    notice: UserNotice | None
   }
   class CalibrationSession {
     current_target(): ScreenNorm
     add_sample(p: ImagePoint, t)
-    finish(): Result<HomographyMapper>
+    finish(): Result[HomographyMapper]
   }
   class MetricsRecorder {
     record(t: StageTimings)
@@ -46,18 +42,19 @@ package application {
     result(): FittsResult
   }
   class CalibrationProfile <<valor>> {
-    matrix: Matrix3
-    camera_id: String
+    matrix: ndarray
+    camera_id: str
     format: CameraFormat
   }
   class Settings {
-    camera_id: String
+    camera_id: str
     filter: FilterSettings
     zone: ActiveZone
-    calibration: Option<CalibrationProfile>
+    calibration: CalibrationProfile | None
     mirror: bool
-    hotkey: String
+    hotkey: str
     preferred_hand: Handedness
+    bindings: dict[Finger, MouseAction] (v0.2)
     validated(): Settings
   }
 }
@@ -73,7 +70,6 @@ Settings o-- CalibrationProfile
 TestView --> FittsTest
 TestView --> MetricsRecorder
 PreviewView ..> UiSnapshot
-ControlLoop *-- LatestFrame
 ControlLoop o-- MetricsRecorder
 ControlLoop *-- PointerController
 ControlLoop ..> UiSnapshot
