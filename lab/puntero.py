@@ -48,7 +48,19 @@ from sr_clicker.domain.geometry import (
     WorldPoint,
 )
 from sr_clicker.domain.gestures import GestureInterpreter, MouseButton
-from sr_clicker.domain.hand import Handedness, HandObservation
+from sr_clicker.domain.hand import (
+    INDEX,
+    MIDDLE,
+    MIDDLE_MCP,
+    MIDDLE_PIP,
+    PINKY_MCP,
+    PINKY_TIP,
+    RING,
+    THUMB_TIP,
+    WRIST,
+    Handedness,
+    HandObservation,
+)
 from sr_clicker.domain.mapping import ZoneMapper
 from sr_clicker.domain.pointer import MoveTo, PointerCommand, PointerController
 from sr_clicker.domain.smoothing import PointSmoother
@@ -62,6 +74,7 @@ ESTADOS = {
     ControlState.TRACKING: Estado.CONTROLANDO,
     ControlState.YIELDED_TO_MOUSE: Estado.CEDIDO,
 }
+REGISTRO = ("t", "pulgar", "menique", "indice", "corazon", "anular", "estado", "x", "y", "botones")
 VENTANA = "SR Clicker - prueba"
 VISTA = (640, 360)
 PASO = 0.02
@@ -96,6 +109,7 @@ class Puntero:
         self.clics = {"izquierdo": 0, "derecho": 0}
         self.ultimo_clic = ("", -math.inf)
         self.bloqueos = 0
+        self.registro: deque[tuple] = deque(maxlen=9000)  # unos 5 minutos, solo números
         self._destino = (0, 0)
         self._disp = dispositivo
         self.zona = Zona()
@@ -146,6 +160,7 @@ class Puntero:
                 orden = self.controlador.update(mano, real, capturado)
                 self.bloqueos += self.controlador.verdict is CursorVerdict.BLOCKED
                 self._cumplir(orden, capturado)
+                self._registrar(mano, orden, capturado)
                 if mano is not None and self.controlador.state is ControlState.TRACKING:
                     self._anotar(mano)
 
@@ -172,12 +187,37 @@ class Puntero:
         for accion in orden.buttons:
             nombre = NOMBRES[accion.button]
             if self.activo.is_set() or not accion.pressed:
-                self._disp.boton(nombre, accion.pressed)
+                self._disp.boton(nombre, accion.pressed, accion.double)
             if accion.pressed:
                 self.clics[nombre] += 1
                 self.ultimo_clic = (nombre, time.perf_counter())
         if not self.activo.is_set():
             self._disp.soltar_todo()
+
+    def _registrar(self, mano: HandObservation | None, orden: PointerCommand, t: float) -> None:
+        """Para saber después por qué un clic no salió. Sin imágenes."""
+        dedos = ("",) * 5
+        if mano is not None:
+            razones = (
+                mano.ratio(THUMB_TIP, MIDDLE_PIP, WRIST, MIDDLE_MCP),
+                mano.ratio(PINKY_TIP, WRIST, PINKY_MCP, WRIST),
+            )
+            angulos = (mano.straightness(d) for d in (INDEX, MIDDLE, RING))
+            dedos = (*(round(r, 3) for r in razones), *(round(a) for a in angulos))
+        botones = " ".join(
+            f"{'doble' if a.double else 'pulsa' if a.pressed else 'suelta'}-{NOMBRES[a.button]}"
+            for a in orden.buttons
+        )
+        estado = self.controlador.state.name
+        self.registro.append((round(t, 3), *dedos, estado, *self._destino, botones))
+
+    def aviso_dedos(self) -> str:
+        """Por qué ahora mismo no se puede hacer clic."""
+        gestos = self.controlador.gestures
+        texto = "clics si" if gestos is not None else "clics NO"
+        if gestos is not None and gestos.blocked:
+            texto = "BAJA EL DEDO"
+        return texto
 
     def _anotar(self, mano: HandObservation) -> None:
         crudo = self.controlador.mapper.map(mano.index_tip())
@@ -207,7 +247,7 @@ def dibujar(imagen: np.ndarray, p: Puntero, fps: float, aviso: str) -> np.ndarra
     if time.perf_counter() - cuando < 0.8:
         texto = f"CLIC {nombre.upper()}"
     else:
-        texto = "clics si" if p.controlador.gestures is not None else "clics NO"
+        texto = p.aviso_dedos()
     cv2.putText(vista, texto, (470, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (138, 214, 91), 1, cv2.LINE_AA)
     pie = aviso or f"{fps:.0f} fps | zona {zona.ancho:.0%} | arrastra o flechas  +/- tamano  C clics  T temblor  E espejo  Esc"
     cv2.rectangle(vista, (0, VISTA[1] - 24), VISTA, (26, 23, 20), -1)
@@ -339,6 +379,7 @@ def main() -> int:
     if p.propia_ms:
         print("Latencia propia:", resumir(list(p.propia_ms)), "ms (límite P95 33)")
         guardar_csv("puntero.csv", ("ms",), [(round(v, 2),) for v in p.propia_ms])
+        guardar_csv("clics.csv", REGISTRO, list(p.registro))
         print("Clics:", p.clics)
         print("Movimientos ignorados por Windows:", p.bloqueos)
     return codigo

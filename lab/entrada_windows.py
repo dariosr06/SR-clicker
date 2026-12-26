@@ -69,6 +69,7 @@ def posicion() -> tuple[int, int]:
 _cerrojo = threading.Lock()
 _pulsados: set[str] = set()
 _soltado_en: dict[str, float] = {}
+_pulsado_en: dict[str, float] = {}
 
 
 def boton_pulsado() -> bool:
@@ -82,24 +83,35 @@ def boton_pulsado() -> bool:
     return any(user32.GetAsyncKeyState(codigo) & 0x8000 for codigo in ajenos)
 
 
-def _enviar(raton: _Raton) -> bool:
-    entrada = _Entrada(0, raton)
-    return user32.SendInput(1, ctypes.byref(entrada), ctypes.sizeof(_Entrada)) == 1
+def _enviar(*ratones: _Raton) -> bool:
+    """Todo en una llamada: nada se cuela en medio."""
+    n = len(ratones)
+    entradas = (_Entrada * n)(*(_Entrada(0, r) for r in ratones))
+    return user32.SendInput(n, entradas, ctypes.sizeof(_Entrada)) == n
 
 
-def boton(nombre: str, pulsar: bool) -> bool:
-    """Pulsa o suelta. Soltar algo que no pulsamos no hace nada. @spec REQ-15"""
+def boton(nombre: str, pulsar: bool, doble: bool = False) -> bool:
+    """Pulsa o suelta. Soltar algo que no pulsamos no hace nada. @spec REQ-15
+
+    `doble`: si para Windows ha pasado demasiado desde el toque anterior, añade un clic justo
+    antes de pulsar, y así los dos últimos van seguidos.
+    """
     bien = True
+    ahora = time.perf_counter()
+    plazo = user32.GetDoubleClickTime() / 1000 - 0.01  # si aún llega, un clic más serían tres
+    tarde = ahora - _pulsado_en.get(nombre, 0.0) > plazo
     with _cerrojo:
         toca = pulsar != (nombre in _pulsados)
         if toca and pulsar:
             _pulsados.add(nombre)
+            _pulsado_en[nombre] = ahora
         elif toca:
             _soltado_en[nombre] = time.perf_counter()
             _pulsados.discard(nombre)
         if toca:
             marca = PULSAR[nombre] if pulsar else SOLTAR[nombre]
-            bien = _enviar(_Raton(0, 0, 0, marca, 0, 0))
+            marcas = (marca, SOLTAR[nombre], marca) if pulsar and doble and tarde else (marca,)
+            bien = _enviar(*(_Raton(0, 0, 0, m, 0, 0) for m in marcas))
     return bien
 
 

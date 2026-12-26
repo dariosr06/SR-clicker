@@ -84,8 +84,8 @@ class FingerState <<valor>> {
 class GestureInterpreter {
   bindings: Mapping[Finger, MouseButton]
   update(fingers, p, now): ScreenPx, ButtonAction[]
-  interrupt()
-  release_all(): ButtonAction[]
+  interrupt(fingers)
+  release_all(fingers): ButtonAction[]
 }
 class ControlStateMachine {
   state: ControlState

@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import math
+from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -81,21 +82,38 @@ class FingerState:
 
 @dataclass(slots=True)
 class _Switch:
-    """Sube por encima de `up` y baja por debajo de `down`: entre medias no parpadea."""
+    """Sube por encima de `up` y baja por debajo de `down`: entre medias no parpadea.
+
+    Con `swing` también cuenta un cambio rápido de ese tamaño, aunque no llegue al umbral: en un
+    doble clic el dedo no baja del todo entre un toque y el siguiente.
+    """
 
     down: float
     up: float
     initial: bool
+    swing: float = math.inf
     raised: bool = field(init=False)
+    _recent: deque[float] = field(default_factory=lambda: deque(maxlen=8), init=False)
 
     def __post_init__(self) -> None:
         self.reset()
 
     def reset(self) -> None:
         self.raised = self.initial
+        self._recent.clear()
 
     def update(self, value: float) -> bool:
-        self.raised = value >= self.down if self.raised else value > self.up
+        was = self.raised
+        self._recent.append(value)
+        if was:
+            falling = max(self._recent) - value >= self.swing
+            self.raised = value > self.up or (value >= self.down and not falling)
+        else:
+            rising = value >= self.down and value - min(self._recent) > self.swing
+            self.raised = value > self.up or rising
+        if self.raised is not was:
+            self._recent.clear()
+            self._recent.append(value)
         return self.raised
 
 
@@ -104,15 +122,15 @@ class FingerReader:
     """De los 21 puntos a dedos levantados, en 3D y con margen para no parpadear.
 
     En 3D porque al señalar a la pantalla el dedo apunta a la cámara y en la imagen parece
-    corto. Umbrales medidos en F0.5 y F0.7 (docs/MEDICIONES.md). Corazón y anular cuentan como
+    corto. Umbrales medidos en F0.5 y F0.7 (docs/MEDICIONES.md); el índice relajado se queda en 139°. Corazón y anular cuentan como
     levantados mientras no se vean recogidos: ante la duda, no se controla.
     """
 
-    _thumb: _Switch = field(default_factory=lambda: _Switch(0.45, 0.60, False))
-    _index: _Switch = field(default_factory=lambda: _Switch(125, 145, False))
+    _thumb: _Switch = field(default_factory=lambda: _Switch(0.45, 0.60, False, 0.25))
+    _index: _Switch = field(default_factory=lambda: _Switch(120, 135, False))
     _middle: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
     _ring: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
-    _pinky: _Switch = field(default_factory=lambda: _Switch(1.20, 1.35, False))
+    _pinky: _Switch = field(default_factory=lambda: _Switch(1.20, 1.35, False, 0.35))
 
     def reset(self) -> None:
         for finger in (self._thumb, self._index, self._middle, self._ring, self._pinky):

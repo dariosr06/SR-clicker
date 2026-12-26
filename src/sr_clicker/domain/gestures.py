@@ -30,8 +30,11 @@ class Finger(Enum):
 
 @dataclass(frozen=True, slots=True)
 class ButtonAction:
+    """`double`: segundo toque seguido, que debe contar como doble clic aunque sea lento."""
+
     button: MouseButton
     pressed: bool
+    double: bool = False
 
 
 @dataclass(slots=True)
@@ -42,27 +45,41 @@ class GestureInterpreter:
       segundo antes (medido en F0.7) y se queda clavado ahí. Solo arrastra si el dedo se aleja
       `drag_px`; si no, cada clic sería un arrastre pequeño.
     - Los dos dedos a la vez no pulsan nada: es una mano que se abre.
-    - Hasta no ver los dos dedos bajados no pulsa: empezar a controlar con el pulgar arriba no
-      debe hacer clic.
+    - Un dedo no pulsa hasta haberlo visto bajado: empezar a controlar con el pulgar arriba no
+      debe hacer clic. Mientras tanto tampoco estorba al otro.
+    - Dos toques seguidos con el puntero aún clavado son un doble clic. Con la mano se tarda más
+      del medio segundo que da Windows.
     """
 
     bindings: Mapping[Finger, MouseButton | None] = field(
         default_factory=lambda: {Finger.THUMB: MouseButton.LEFT, Finger.PINKY: MouseButton.RIGHT}
     )
-    press_frames: int = 3
+    press_frames: int = 2
     release_frames: int = 2
     lookback_s: float = 0.25
     drag_px: float = 60.0
-    settle_s: float = 0.6  # quieto tras soltar, para que un doble clic caiga en el mismo sitio
+    gesture_s: float = 0.25  # subir o bajar el dedo mueve el índice: aún no es arrastrar
+    settle_s: float = 0.7  # quieto tras soltar, para que un doble clic caiga en el mismo sitio
+    tap_s: float = 0.5  # más tiempo pulsado no es un toque, y no puede empezar un doble clic
+    catch_up_s: float = 0.3  # lo que se movió al empezar a arrastrar se recupera poco a poco
+    glitch_frames: int = 2  # dejar de señalar tan poco es un error de detección
     _history: deque[tuple[float, ScreenPx]] = field(default_factory=deque, init=False)
-    _locked: bool = field(default=True, init=False)
+    _locked: set[Finger] = field(default_factory=lambda: set(Finger), init=False)
+    _not_pointing: int = field(default=0, init=False)
     _finger: Finger | None = field(default=None, init=False)
     _held: MouseButton | None = field(default=None, init=False)
+    _last: MouseButton | None = field(default=None, init=False)
+    _resting: set[Finger] = field(default_factory=set, init=False)
     _streak: int = field(default=0, init=False)
     _anchor: ScreenPx | None = field(default=None, init=False)
     _origin: ScreenPx | None = field(default=None, init=False)
     _dragging: bool = field(default=False, init=False)
-    _free_at: float = field(default=math.inf, init=False)
+    _changed_at: float = field(default=-math.inf, init=False)
+    _double: bool = field(default=False, init=False)
+    _tapped: bool = field(default=False, init=False)
+    _pressed_at: float = field(default=-math.inf, init=False)
+    _drag_at: float = field(default=-math.inf, init=False)
+    _start: ScreenPx | None = field(default=None, init=False)
 
     @property
     def held(self) -> MouseButton | None:
@@ -73,18 +90,33 @@ class GestureInterpreter:
         """El puntero no sigue al dedo tal cual: está clavado o arrastrando."""
         return self._anchor is not None
 
-    def release_all(self) -> tuple[ButtonAction, ...]:
-        """Al pausar, perder la mano, ceder al ratón o fallar algo. Olvida todo lo demás."""
+    @property
+    def blocked(self) -> bool:
+        """Hay un dedo levantado que no pulsará hasta que se baje."""
+        return self._held is None and bool(self._resting)
+
+    def release_all(self, fingers: FingerState | None = None) -> tuple[ButtonAction, ...]:
+        """Al pausar, perder la mano, ceder al ratón o fallar algo. Olvida todo lo demás.
+
+        Si se ven los dedos, los bajados quedan listos para pulsar.
+        """
         actions = (ButtonAction(self._held, False),) if self._held else ()
         self._history.clear()
-        self._locked, self._finger, self._held = True, None, None
-        self._streak, self._dragging = 0, False
+        self._locked = self._raised(fingers) if fingers else set(Finger)
+        self._finger = self._held = None
+        self._streak, self._not_pointing, self._dragging, self._double = 0, 0, False, False
+        self._resting = set()
         self._anchor = self._origin = None
         return actions
 
-    def interrupt(self) -> None:
-        """La mano ha hecho otra cosa que señalar: hay que bajar los dedos antes de pulsar."""
-        self._locked, self._streak = True, 0
+    def interrupt(self, fingers: FingerState) -> None:
+        """La mano hace otra cosa que señalar: hay que bajar los dedos antes de pulsar."""
+        self._not_pointing += 1
+        raised = self._raised(fingers)
+        if self._not_pointing > self.glitch_frames or len(raised) == 2:
+            # El dedo que mantiene un botón no se bloquea: parecería bajado y lo soltaría.
+            holding = {self._finger} if self._held is not None else set()
+            self._locked, self._streak = raised - holding, 0
 
     def update(
         self, fingers: FingerState, p: ScreenPx, now: float
@@ -93,58 +125,78 @@ class GestureInterpreter:
         self._history.append((now, p))
         while now - self._history[0][0] > 4 * self.lookback_s:
             self._history.popleft()
-        up = [f for f, raised in ((Finger.THUMB, fingers.thumb), (Finger.PINKY, fingers.pinky)) if raised]
+        self._not_pointing = 0
+        raised = self._raised(fingers)
+        self._locked &= raised
+        self._resting = raised & self._locked
+        up = raised - self._locked
         actions: tuple[ButtonAction, ...] = ()
         if self._held is not None:
             actions = self._holding(up, p, now)
-        elif len(up) == 1 and not self._locked:
-            actions = self._raising(up[0], p, now)
+        elif len(up) == 1:
+            actions = self._raising(next(iter(up)), p, now)
         else:
             self._finger, self._streak = None, 0
         if len(up) == 2:
-            self._locked = True
-        elif not up:
-            self._locked = False
+            self._locked |= up
         return self._place(p, now), actions
 
+    @staticmethod
+    def _raised(fingers: FingerState) -> set[Finger]:
+        thumb = {Finger.THUMB} if fingers.thumb else set()
+        return thumb | ({Finger.PINKY} if fingers.pinky else set())
+
     def _raising(self, finger: Finger, p: ScreenPx, now: float) -> tuple[ButtonAction, ...]:
-        self._streak = self._streak + 1 if finger is self._finger else 1
-        self._finger = finger
         button = self.bindings.get(finger)
+        streak = self._streak + 1 if finger is self._finger else 1
+        self._finger, self._streak = finger, streak if button is not None else 0
         actions: tuple[ButtonAction, ...] = ()
         if button is not None and self._streak >= self.press_frames:
+            second = self._tapped and self._anchor is not None and button is self._last
+            self._double = second and not self._double  # el tercer toque empieza otra cuenta
             if self._anchor is None:
                 self._anchor = self._before(now)
-            self._origin, self._dragging, self._free_at = p, False, math.inf
-            self._held, self._streak = button, 0
-            actions = (ButtonAction(button, True),)
+            self._origin, self._dragging, self._changed_at = p, False, now
+            self._start, self._pressed_at = p, now
+            self._held, self._last, self._streak = button, button, 0
+            actions = (ButtonAction(button, True, self._double),)
         return actions
 
-    def _holding(self, up: list[Finger], p: ScreenPx, now: float) -> tuple[ButtonAction, ...]:
+    def _holding(self, up: set[Finger], p: ScreenPx, now: float) -> tuple[ButtonAction, ...]:
         self._streak = 0 if self._finger in up else self._streak + 1
         actions: tuple[ButtonAction, ...] = ()
         if len(up) == 2 or self._streak >= self.release_frames:
             if self._dragging:  # bajar el dedo también desvía el índice
-                self._anchor = self._shifted(self._before(now))
+                self._anchor = self._shifted(self._before(now), now)
+            self._tapped = not self._dragging and now - self._pressed_at <= self.tap_s
             actions = (ButtonAction(self._held, False),) if self._held else ()
             self._origin, self._dragging = p, False
             self._held, self._finger, self._streak = None, None, 0
-            self._free_at = now + self.settle_s
+            self._changed_at = now
         return actions
 
     def _place(self, p: ScreenPx, now: float) -> ScreenPx:
+        waited = now - self._changed_at
+        if self._origin is not None and waited <= self.gesture_s:
+            self._origin = p
         far = self._origin is not None and math.dist((p.x, p.y), (self._origin.x, self._origin.y)) > self.drag_px
         if self._held is not None and far and not self._dragging:
-            self._dragging, self._origin = True, p  # arranca desde donde está, sin salto
-        elif self._held is None and (far or now >= self._free_at):
+            self._dragging, self._origin, self._drag_at = True, p, now  # arranca desde donde está, sin salto
+        elif self._held is None and self._streak == 0 and (far or waited > self.settle_s):
             self._anchor = self._origin = None
         placed = self._anchor or p
-        return self._shifted(p) if self._dragging else placed
+        return self._shifted(p, now) if self._dragging else placed
 
-    def _shifted(self, p: ScreenPx) -> ScreenPx:
-        """Arrastrando, el puntero se mueve lo mismo que el dedo desde que empezó."""
-        a, o = self._anchor or p, self._origin or p
-        return ScreenPx(a.x + p.x - o.x, a.y + p.y - o.y)
+    def _shifted(self, p: ScreenPx, now: float) -> ScreenPx:
+        """Arrastrando, el puntero se mueve lo mismo que el dedo desde que pulsó.
+
+        Arranca sin salto: lo recorrido antes de saber que era un arrastre se suma poco a poco.
+        """
+        a, o, s = self._anchor or p, self._origin or p, self._start or p
+        late = min(1.0, (now - self._drag_at) / self.catch_up_s)
+        return ScreenPx(
+            round(a.x + p.x - o.x + late * (o.x - s.x)), round(a.y + p.y - o.y + late * (o.y - s.y))
+        )
 
     def _before(self, now: float) -> ScreenPx:
         return min(self._history, key=lambda h: abs(h[0] - (now - self.lookback_s)))[1]

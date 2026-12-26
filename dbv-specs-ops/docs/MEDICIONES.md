@@ -115,6 +115,25 @@ La misma sesión de Dario, pasada por el programa de prueba completo con un rat�
 - Desvío respecto a donde apuntaba: mediana 0 px, P95 26 px. Uno de los 16 se convirtió en arrastre sin querer.
 - **No es una validación:** las reglas se eligieron con estos mismos datos. REQ-15 pide 40 intentos por dedo.
 
+## Clics que se perdían y doble clic imposible (2026-12-26)
+
+Dario probó los clics: el doble era imposible y algunos no salían. No hay registro de esa prueba, así que se repitió la grabación de F0.7 acelerada (1 de cada k fotogramas, a 30 por segundo), con ratón falso:
+
+| Dedo arriba | Aciertos antes | Aciertos ahora | Arrastres antes | Arrastres ahora |
+|---|---|---|---|---|
+| 900 ms | 15/16 | 16/16 | 2 | 2 |
+| 450 ms | 30/32 | 32/32 | 4 | 4 |
+| 300 ms | 45/48 | 48/48 | 6 | 3 |
+| 225 ms | 60/64 | 64/64 | 11 | 0 |
+| 180 ms | 75/80 | 80/80 | 10 | 0 |
+| 150 ms | 90/96 | 96/96 | 5 | 0 |
+| 112 ms | 118/128 | 125/128 | 5 | 0 |
+
+- **Índice relajado:** se quedó en 139° y se exigían 145° para volver a señalar. Ahora 135°, y corta en 120°.
+- **Dobles:** dos toques del pulgar separados entre 0,43 y 0,86 s se reconocen siempre y caen en el mismo píxel (46 de 46).
+- Ningún clic moviendo la mano. Los de más salen todos de la fase 11, donde subió primero el pulgar.
+- **No es una validación:** es la misma grabación, acelerada; un toque rápido de verdad puede no levantar tanto el dedo. `lab/puntero.py` guarda ahora `clics.csv` (solo números) para verlo en uso real.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

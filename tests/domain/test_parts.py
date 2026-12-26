@@ -48,12 +48,32 @@ def test_otras_poses_no_controlan(hand, pose) -> None:
 
 def test_en_la_duda_no_empieza_pero_tampoco_corta(hand) -> None:
     """Un valor intermedio no cambia nada: ni entra ni sale. @spec REQ-12"""
-    for doubtful in ({"index": 135}, {"middle": 125}, {"ring": 125}):
+    for doubtful in ({"index": 130}, {"middle": 125}, {"ring": 125}):
         assert not FingerReader().read(hand(**doubtful)).is_pointing()
     reader = FingerReader()
     assert reader.read(hand()).is_pointing()
-    assert reader.read(hand(index=135, middle=125, ring=125)).is_pointing()
-    assert not reader.read(hand(index=120)).is_pointing()
+    assert reader.read(hand(index=125, middle=125, ring=125)).is_pointing()
+    assert not reader.read(hand(index=115)).is_pointing()
+
+
+def test_el_indice_relajado_tambien_senala(hand) -> None:
+    """En F0.7 se quedó un segundo en 139° y no contaba. @spec REQ-12"""
+    assert FingerReader().read(hand(index=139)).is_pointing()
+
+
+def test_dos_toques_sin_bajar_del_todo_se_distinguen(hand) -> None:
+    """El pulgar baja solo a medias entre un toque y otro. @spec REQ-15"""
+    reader = FingerReader()
+    seen = [reader.read(hand(thumb=v)).thumb for v in (0.25, 0.9, 0.9, 0.55, 0.5, 0.55, 0.8, 0.9)]
+    assert seen == [False, True, True, False, False, False, True, True]
+    slow = [reader.read(hand(thumb=0.9 - 0.02 * i)).thumb for i in range(15)]
+    assert all(slow)  # girar la mano despacio no lo suelta
+
+
+def test_un_pulgar_muy_abierto_que_cede_un_poco_sigue_arriba(hand) -> None:
+    """Contarlo como bajado haría un clic que nadie ha pedido. @spec REQ-15"""
+    reader = FingerReader()
+    assert all(reader.read(hand(thumb=v)).thumb for v in (1.15, 1.15, 0.88, 0.88))
 
 
 def test_una_mano_sin_sus_21_puntos_no_se_acepta(hand) -> None:

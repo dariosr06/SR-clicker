@@ -37,6 +37,7 @@ class Desk:
         self.cursor, self.now, self.used = ScreenPx(960, 540), 100.0, False
         self.log: list[tuple[MouseButton, bool, ScreenPx]] = []
         self.path: list[ScreenPx] = []
+        self.doubles: list[bool] = []  # uno por pulsación
 
     def show(self, hand, n: int = 1) -> None:
         for _ in range(n):
@@ -45,6 +46,7 @@ class Desk:
             if isinstance(command, MoveTo):
                 self.cursor = command.target
             self.log += [(a.button, a.pressed, self.cursor) for a in command.buttons]
+            self.doubles += [a.double for a in command.buttons if a.pressed]
             self.path.append(self.cursor)
 
     def buttons(self) -> list[tuple[MouseButton, bool]]:
@@ -56,8 +58,8 @@ def test_cada_dedo_pulsa_su_boton_y_al_bajar_lo_suelta(hand, pose, button) -> No
     """@spec REQ-15"""
     desk = Desk()
     desk.show(hand(), 20)
-    desk.show(hand(**pose), 2)
-    assert desk.log == []  # dos fotogramas pueden ser un error
+    desk.show(hand(**pose), 1)
+    assert desk.log == []  # un fotograma puede ser un error
     desk.show(hand(**pose), 8)
     assert desk.buttons() == [(button, True)]
     desk.show(hand(), 10)
@@ -84,6 +86,70 @@ def test_doble_clic_en_el_mismo_pixel(hand) -> None:
         desk.show(hand(0.5 + shift, 0.5, **(THUMB if shift else {})), 5)
     assert desk.buttons() == [(LEFT, True), (LEFT, False)] * 2
     assert len({entry[2] for entry in desk.log}) == 1
+    assert desk.doubles == [False, True]
+
+
+@pytest.mark.parametrize(("gap", "double"), [(3, True), (15, True), (30, False)])
+def test_dos_toques_lentos_tambien_son_doble_clic(hand, gap, double) -> None:
+    """Hasta 0,7 s tras soltar; más tarde son dos clics sueltos. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    for _ in range(2):
+        desk.show(hand(**THUMB), 5)
+        desk.show(hand(), gap)
+    assert desk.doubles == [False, double]
+
+
+def test_el_tercer_toque_no_es_otro_doble_clic_ni_lo_es_otro_boton(hand) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    for pose in (THUMB, THUMB, THUMB, PINKY):
+        desk.show(hand(**pose), 5)
+        desk.show(hand(), 5)
+    assert desk.doubles == [False, True, False, False]
+
+
+def test_un_toque_brusco_no_arrastra_ni_estropea_el_doble_clic(hand) -> None:
+    """El índice da un tirón de más de 60 px con cada toque. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(0.5, 0.5), 40)
+    aim = desk.cursor
+    for _ in range(2):
+        for shift in (0.0, 0.03, 0.05, 0.05):
+            desk.show(hand(0.5 + shift, 0.5, **THUMB))
+        for shift in (0.03, 0.0, 0.0, 0.0):
+            desk.show(hand(0.5 + shift, 0.5))
+    assert desk.doubles == [False, True]
+    assert {entry[2] for entry in desk.log} == {aim}
+
+
+def test_un_dedo_que_ya_estaba_arriba_no_estorba_al_otro(hand) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(**THUMB), 20)
+    assert desk.controller.gestures.blocked
+    desk.show(hand(**THUMB, **PINKY), 5)
+    assert desk.buttons() == [(RIGHT, True)]
+
+
+def test_un_fallo_breve_de_la_pose_no_pierde_el_clic(hand) -> None:
+    """@spec REQ-12, REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(middle=150, **THUMB), 2)
+    desk.show(hand(**THUMB), 4)
+    assert desk.buttons() == [(LEFT, True)]
+
+
+def test_bajar_el_dedo_sin_senalar_tambien_lo_desbloquea(hand) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(**PINKY), 20)
+    assert desk.controller.gestures.blocked
+    desk.show(hand(index=60), 3)  # menos de lo que tarda en dar la mano por perdida
+    desk.show(hand(**PINKY), 4)
+    assert desk.buttons() == [(RIGHT, True)]
 
 
 def test_arrastrar_sigue_al_dedo_sin_saltar_y_al_soltar_vuelve_suave(hand) -> None:
@@ -108,7 +174,7 @@ def test_los_dos_a_la_vez_no_pulsan_nada(hand, options) -> None:
     """Una mano que se abre, y luego cierra el pulgar el último. @spec REQ-15"""
     desk = Desk()
     desk.show(hand(), 20)
-    desk.show(hand(**THUMB), 2)
+    desk.show(hand(**THUMB), 1)
     desk.show(hand(**options), 10)
     desk.show(hand(**THUMB), 10)
     assert desk.log == []
@@ -165,6 +231,58 @@ def test_los_botones_se_pueden_cambiar_o_quitar(hand) -> None:
     desk.show(hand(), 5)
     desk.show(hand(**THUMB), 10)
     assert desk.buttons() == [(RIGHT, True)]
+
+
+@pytest.mark.parametrize(("pose", "frames"), [({"middle": 150}, 3), ({"middle": 150, "pinky": 1.8}, 1)])
+def test_un_fallo_de_la_pose_no_suelta_lo_que_se_arrastra(hand, pose, frames) -> None:
+    """@spec REQ-05, REQ-15"""
+    desk = Desk()
+    desk.show(hand(0.6), 20)
+    for i in range(30):
+        desk.show(hand(0.6 - 0.005 * i, **THUMB))
+    desk.show(hand(0.45, **pose, **THUMB), frames)
+    desk.show(hand(0.45, **THUMB), 10)
+    assert desk.buttons() == [(LEFT, True)]
+
+
+@pytest.mark.parametrize("moves", [True, False])
+def test_un_toque_tras_arrastrar_o_mantener_no_es_doble_clic(hand, moves) -> None:
+    """Soltar un archivo y tocarlo lo selecciona, no lo abre. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(0.6), 20)
+    end = 0.45 if moves else 0.6
+    for i in range(30):
+        desk.show(hand(max(end, 0.6 - 0.01 * i), **THUMB))
+    desk.show(hand(end), 8)
+    desk.show(hand(end, **THUMB), 5)
+    assert desk.doubles == [False, False]
+
+
+def test_arrastrar_nada_mas_pulsar_no_se_queda_corto(hand) -> None:
+    """Lo que se mueve el dedo antes de confirmarse el arrastre no se pierde. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(0.7), 40)
+    start = desk.cursor
+    desk.show(hand(0.7, **THUMB), 2)
+    for i in range(1, 21):
+        desk.show(hand(0.7 - 0.01 * i, **THUMB))
+    desk.show(hand(0.5, **THUMB), 30)
+    dragged = desk.cursor.x - start.x
+    free = Desk()
+    free.show(hand(0.7), 40)
+    origin = free.cursor
+    free.show(hand(0.5), 60)
+    assert abs(dragged - (free.cursor.x - origin.x)) < 15
+
+
+def test_un_dedo_sin_boton_no_deja_el_puntero_clavado(hand) -> None:
+    """@spec REQ-18"""
+    desk = Desk(bindings={Finger.THUMB: LEFT, Finger.PINKY: None})
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 5)
+    desk.show(hand(), 4)
+    desk.show(hand(**PINKY), 30)
+    assert not desk.controller.gestures.frozen
 
 
 def test_sin_gestos_no_hay_clics(hand) -> None:

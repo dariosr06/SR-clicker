@@ -172,10 +172,11 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - La pose de señalar **no mira** el pulgar ni el meñique. Si exigiera tenerlos recogidos, cada clic pararía el puntero.
 - Separar «qué dedos están levantados» (`FingerState`) de «qué hace cada uno» (`GestureInterpreter`) es lo que permite personalizarlo.
 - Un botón pulsado nunca puede quedarse así: pausa, pérdida de la mano, cesión al ratón y errores lo sueltan.
-- **Medido en F0.7:** pulgar y meñique se distinguen con una distancia cada uno (umbrales de partida 0,55 y 1,3) y 3 fotogramas de confirmación.
+- **Medido en F0.7:** pulgar y meñique se distinguen con una distancia cada uno (umbrales de partida 0,55 y 1,3) y 2 fotogramas de confirmación. También vale un cambio rápido: en dos toques seguidos el dedo no baja del todo.
 - **El clic se coloca donde estaba el puntero 0,25 s antes** de confirmarse, porque levantar el dedo lo desvía. Hace falta un historial corto de posiciones.
-- **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Después hay que bajar los dos antes de volver a pulsar.
-- **Clavado mientras se pulsa:** el puntero no sigue al dedo hasta que se aleja 60 px; entonces arrastra. Así un clic normal no se convierte en un arrastre.
+- **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Cada dedo queda bloqueado hasta que se baje, y mientras no estorba al otro.
+- **Clavado mientras se pulsa:** el puntero no sigue al dedo hasta que se aleja 60 px; entonces arrastra. Los primeros 0,25 s no cuentan, porque el propio gesto da un tirón. Así un clic normal no se convierte en un arrastre.
+- **Doble clic:** dos toques breves (menos de 0,5 s pulsado) con el puntero aún clavado (0,7 s tras soltar). Windows solo da medio segundo; si ya pasó, se envía un clic de más pegado al segundo. Se descartó ampliar el tiempo de Windows porque cambia un ajuste del sistema. Coste: dos clics sueltos en el mismo sitio y muy seguidos pueden contar como tres.
 - **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La personalización llega con Ajustes.
 
 ## 🔗 Integraciones externas

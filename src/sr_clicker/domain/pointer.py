@@ -101,9 +101,9 @@ class PointerController:
         if self.state is ControlState.TRACKING and target is not None:
             command = self._move(target, cursor, now, before is not ControlState.TRACKING)
         elif self.state is not ControlState.TRACKING and self.gestures is not None:
-            command = Hold(self.gestures.release_all())
-        elif hand is not None and self.gestures is not None:
-            self.gestures.interrupt()
+            command = Hold(self.gestures.release_all(self._raised))
+        elif self._raised is not None and self.gestures is not None:
+            self.gestures.interrupt(self._raised)
         return command
 
     def _forget(self) -> None:

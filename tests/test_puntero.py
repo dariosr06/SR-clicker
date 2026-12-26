@@ -36,6 +36,7 @@ class RatonFalso:
         self.recorrido: list[tuple[int, int]] = []
         self.pulsados: set[str] = set()
         self.botones: list[tuple[str, bool]] = []
+        self.dobles = 0
 
     def posicion(self) -> tuple[int, int]:
         return self.actual
@@ -43,8 +44,9 @@ class RatonFalso:
     def boton_pulsado(self) -> bool:
         return False
 
-    def boton(self, nombre: str, pulsar: bool) -> bool:
+    def boton(self, nombre: str, pulsar: bool, doble: bool = False) -> bool:
         self.botones.append((nombre, pulsar))
+        self.dobles += doble
         (self.pulsados.add if pulsar else self.pulsados.discard)(nombre)
         return True
 
@@ -143,7 +145,8 @@ def enviados(monkeypatch) -> list[int]:
     marcas: list[int] = []
     monkeypatch.setattr(win, "_pulsados", set())
     monkeypatch.setattr(win, "_soltado_en", {})
-    monkeypatch.setattr(win, "_enviar", lambda raton: marcas.append(raton.marcas) or True)
+    monkeypatch.setattr(win, "_pulsado_en", {})
+    monkeypatch.setattr(win, "_enviar", lambda *ratones: marcas.extend(r.marcas for r in ratones) or True)
     return marcas
 
 
@@ -160,11 +163,26 @@ def test_botones_se_sueltan_una_vez_y_solo_si_son_nuestros(enviados) -> None:
     assert sorted(enviados[2:]) == [0x0004, 0x0010]
 
 
+@pytest.mark.parametrize(("espera", "marcas"), [(0.1, [2, 4, 2]), (0.45, [2, 4, 2]), (0.8, [2, 4, 2, 4, 2])])
+def test_doble_clic_lento_llega_a_windows_como_seguido(enviados, monkeypatch, espera, marcas) -> None:
+    """Windows da medio segundo; si ya pasó, se añade un clic pegado al segundo. @spec REQ-15"""
+    reloj = [100.0]
+    monkeypatch.setattr(win, "user32", SimpleNamespace(GetDoubleClickTime=lambda: 500))
+    monkeypatch.setattr(win, "time", SimpleNamespace(perf_counter=lambda: reloj[0]))
+    win.boton("izquierdo", True)
+    win.boton("izquierdo", False)
+    reloj[0] += espera
+    win.boton("izquierdo", True, doble=True)
+    assert enviados == marcas
+
+
 def test_nuestro_boton_no_parece_el_raton_del_usuario(enviados, monkeypatch) -> None:
     """Si lo pareciera, cada clic cedería el control. @spec REQ-07, REQ-15"""
     bajados = {0x01}
     monkeypatch.setattr(
-        win, "user32", SimpleNamespace(GetAsyncKeyState=lambda c: -32768 if c in bajados else 0)
+        win, "user32", SimpleNamespace(
+            GetAsyncKeyState=lambda c: -32768 if c in bajados else 0, GetDoubleClickTime=lambda: 500
+        )
     )
     assert win.boton_pulsado()  # el usuario
     win.boton("izquierdo", True)
