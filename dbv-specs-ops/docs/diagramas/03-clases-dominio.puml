@@ -81,10 +81,11 @@ class FingerState <<valor>> {
   pinky: bool
   is_pointing(): bool
 }
-class GestureInterpreter <<v0.2>> {
-  bindings: dict[Finger, MouseAction]
-  update(fingers, state, now): list[MouseAction]
-  release_all(): list[MouseAction]
+class GestureInterpreter {
+  bindings: Mapping[Finger, MouseButton]
+  update(fingers, p, now): ScreenPx, ButtonAction[]
+  interrupt()
+  release_all(): ButtonAction[]
 }
 class ControlStateMachine {
   state: ControlState
@@ -142,6 +143,7 @@ PointerController *-- PointSmoother
 PointerController *-- CursorArbiter
 PointerController *-- Reacquisition
 PointerController *-- FingerReader
+PointerController o-- GestureInterpreter
 PointerController *-- HandPresence
 CursorArbiter ..> CursorReading
 HandPresence ..> ControlState

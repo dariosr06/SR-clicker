@@ -120,8 +120,8 @@ class CursorArbiter:
     Si sigue donde estaba antes de pedirlo, Windows ignoró el movimiento, como ocurre sobre una
     ventana de administrador: no es el ratón. La tolerancia cubre el redondeo de Windows.
 
-    Un botón pulsado también cuenta como usar el ratón. Cuando haya clics propios (v0.2) habrá
-    que descontarlos aquí, o el programa se cedería el control a sí mismo.
+    Un botón pulsado también cuenta como usar el ratón. Los que pulsa el propio programa no
+    deben llegar en `button_down`, o se cedería el control a sí mismo.
     """
 
     tolerance_px: int = 3

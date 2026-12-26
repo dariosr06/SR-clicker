@@ -4,7 +4,7 @@
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
 * **Estado actual**: F0 en curso. Solo hay scripts de medición en `lab/`.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: F2, empezando por cámara, modelo y puntero reales (F2.1 a F2.4).
+* **Próximo paso**: que Dario pruebe los clics con `lab/puntero.py`; después F2, empezando por cámara, modelo y puntero reales (F2.1 a F2.4).
 
 ## Checklist de Tareas
 

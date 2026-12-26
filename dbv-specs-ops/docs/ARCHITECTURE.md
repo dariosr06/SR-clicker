@@ -119,7 +119,7 @@ Reglas:
 - **El árbitro admite 3 px de diferencia** entre lo pedido y lo real, porque `SendInput` trabaja de 0 a 65535 y redondea.
 - **Si el píxel no cambia, no se envía nada.** Repetirlo devolvería a su sitio un ratón que se mueve despacio y el usuario no recuperaría el mando.
 - **Confianza baja:** la descarta el propio modelo con sus umbrales, en `MediaPipeHandTracker` (F2). El dominio solo rechaza puntos que no sean números finitos.
-- **Un botón del ratón pulsado también cede el control.** En v0.2 habrá que descontar los clics propios, o el programa se cedería el control a sí mismo.
+- **Un botón del ratón pulsado también cede el control.** Los clics propios se descuentan, o el programa se cedería el control a sí mismo.
 - El instante es el de captura, no el de proceso: el filtro lo necesita para calcular bien la velocidad.
 
 ### Errores
@@ -174,7 +174,9 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - Un botón pulsado nunca puede quedarse así: pausa, pérdida de la mano, cesión al ratón y errores lo sueltan.
 - **Medido en F0.7:** pulgar y meñique se distinguen con una distancia cada uno (umbrales de partida 0,55 y 1,3) y 3 fotogramas de confirmación.
 - **El clic se coloca donde estaba el puntero 0,25 s antes** de confirmarse, porque levantar el dedo lo desvía. Hace falta un historial corto de posiciones.
-- **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Propuesta, por validar en v0.2.
+- **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Después hay que bajar los dos antes de volver a pulsar.
+- **Clavado mientras se pulsa:** el puntero no sigue al dedo hasta que se aleja 60 px; entonces arrastra. Así un clic normal no se convierte en un arrastre.
+- **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La personalización llega con Ajustes.
 
 ## 🔗 Integraciones externas
 

@@ -1,0 +1,175 @@
+# =============================================================================
+# SR Clicker — Puntero de Windows controlado con el dedo índice ante una cámara
+# Copyright (c) 2026 Dario
+# Licensed under the GNU GPL v3.0. See LICENSE for details.
+# Built with dbv-specs-ops · https://github.com/davidbuenov/dbv-specs-ops
+# =============================================================================
+"""Clics con pulgar y meñique, sin ratón real. @spec REQ-15, REQ-18"""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+
+from sr_clicker.domain.control import ControlEvent, ControlState, ControlStateMachine, CursorReading
+from sr_clicker.domain.geometry import ScreenPx, ScreenSize
+from sr_clicker.domain.gestures import Finger, GestureInterpreter, MouseButton
+from sr_clicker.domain.pointer import MoveTo, PointerController
+from sr_clicker.domain.smoothing import PointSmoother
+
+SCREEN = ScreenSize(1920, 1080)
+FRAME = 1 / 30
+THUMB, PINKY = {"thumb": 0.9}, {"pinky": 1.8}
+LEFT, RIGHT = MouseButton.LEFT, MouseButton.RIGHT
+
+
+class Desk:
+    """Ratón de mentira: anota cada botón con el sitio en que estaba el puntero."""
+
+    def __init__(self, **options) -> None:
+        self.controller = PointerController(
+            PointSmoother(SCREEN),
+            ControlStateMachine(hotkey_ready=True),
+            gestures=GestureInterpreter(**options),
+        )
+        self.controller.handle(ControlEvent.ACTIVATE)
+        self.cursor, self.now, self.used = ScreenPx(960, 540), 100.0, False
+        self.log: list[tuple[MouseButton, bool, ScreenPx]] = []
+        self.path: list[ScreenPx] = []
+
+    def show(self, hand, n: int = 1) -> None:
+        for _ in range(n):
+            self.now += FRAME
+            command = self.controller.update(hand, CursorReading(self.cursor, self.used), self.now)
+            if isinstance(command, MoveTo):
+                self.cursor = command.target
+            self.log += [(a.button, a.pressed, self.cursor) for a in command.buttons]
+            self.path.append(self.cursor)
+
+    def buttons(self) -> list[tuple[MouseButton, bool]]:
+        return [entry[:2] for entry in self.log]
+
+
+@pytest.mark.parametrize(("pose", "button"), [(THUMB, LEFT), (PINKY, RIGHT)])
+def test_cada_dedo_pulsa_su_boton_y_al_bajar_lo_suelta(hand, pose, button) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(**pose), 2)
+    assert desk.log == []  # dos fotogramas pueden ser un error
+    desk.show(hand(**pose), 8)
+    assert desk.buttons() == [(button, True)]
+    desk.show(hand(), 10)
+    assert desk.buttons() == [(button, True), (button, False)]
+
+
+def test_el_clic_cae_donde_apuntaba_aunque_el_gesto_mueva_el_indice(hand) -> None:
+    """El índice se va unos 45 px al levantar el pulgar, como en F0.7. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(0.45, 0.45), 40)
+    aim = desk.cursor
+    for i in range(1, 12):
+        desk.show(hand(0.45 + min(i, 5) * 0.0024, 0.45, **(THUMB if i > 1 else {})))
+    desk.show(hand(0.45, 0.45), 6)
+    assert desk.buttons() == [(LEFT, True), (LEFT, False)]
+    assert {entry[2] for entry in desk.log} == {aim}
+
+
+def test_doble_clic_en_el_mismo_pixel(hand) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    for shift in (0.004, 0.0, 0.004, 0.0):
+        desk.show(hand(0.5 + shift, 0.5, **(THUMB if shift else {})), 5)
+    assert desk.buttons() == [(LEFT, True), (LEFT, False)] * 2
+    assert len({entry[2] for entry in desk.log}) == 1
+
+
+def test_arrastrar_sigue_al_dedo_sin_saltar_y_al_soltar_vuelve_suave(hand) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(0.6, 0.5), 20)
+    start = desk.cursor
+    desk.path.clear()  # sin la llegada inicial
+    desk.show(hand(0.6, 0.5, **THUMB), 6)
+    for i in range(40):
+        desk.show(hand(0.6 - 0.005 * i, 0.5, **THUMB))
+    desk.show(hand(0.4, 0.5, **THUMB), 15)
+    desk.show(hand(0.4, 0.5), 40)
+    (_, _, pressed), (_, _, released) = desk.log
+    assert pressed == start
+    assert released.x - pressed.x > 500
+    assert max(abs(b.x - a.x) for a, b in zip(desk.path, desk.path[1:])) < 60
+
+
+@pytest.mark.parametrize("options", [{"thumb": 0.9, "pinky": 1.8}])
+def test_los_dos_a_la_vez_no_pulsan_nada(hand, options) -> None:
+    """Una mano que se abre, y luego cierra el pulgar el último. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 2)
+    desk.show(hand(**options), 10)
+    desk.show(hand(**THUMB), 10)
+    assert desk.log == []
+    desk.show(hand(), 3)
+    desk.show(hand(**THUMB), 5)
+    assert desk.buttons() == [(LEFT, True)]
+
+
+def test_abrir_y_cerrar_la_mano_no_hace_clic(hand) -> None:
+    """El pulgar es el último en bajar. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(middle=175, ring=175, thumb=0.9, pinky=1.8), 3)
+    desk.show(hand(**THUMB), 10)
+    assert desk.log == []
+
+
+def test_empezar_con_el_pulgar_arriba_no_hace_clic(hand) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(**THUMB), 30)
+    assert desk.controller.state is ControlState.TRACKING
+    assert desk.log == []
+
+
+@pytest.mark.parametrize("how", ["mano", "raton"])
+def test_perder_la_mano_o_usar_el_raton_suelta_el_boton(hand, how) -> None:
+    """@spec REQ-15, RNF-09"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 6)
+    if how == "raton":
+        desk.used = True
+    desk.show(None if how == "mano" else hand(**THUMB), 6)
+    assert desk.buttons() == [(LEFT, True), (LEFT, False)]
+    assert desk.controller.gestures.held is None
+
+
+def test_una_perdida_breve_no_suelta_lo_que_se_arrastra(hand) -> None:
+    """@spec REQ-05, REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 6)
+    desk.show(None, 3)
+    desk.show(hand(**THUMB), 6)
+    assert desk.buttons() == [(LEFT, True)]
+
+
+def test_los_botones_se_pueden_cambiar_o_quitar(hand) -> None:
+    """@spec REQ-18"""
+    desk = Desk(bindings={Finger.THUMB: RIGHT, Finger.PINKY: None})
+    desk.show(hand(), 20)
+    desk.show(hand(**PINKY), 10)
+    desk.show(hand(), 5)
+    desk.show(hand(**THUMB), 10)
+    assert desk.buttons() == [(RIGHT, True)]
+
+
+def test_sin_gestos_no_hay_clics(hand) -> None:
+    desk = Desk()
+    desk.controller = dataclasses.replace(desk.controller, gestures=None)
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 10)
+    assert desk.log == []

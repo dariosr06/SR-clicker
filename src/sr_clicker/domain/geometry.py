@@ -53,6 +53,13 @@ class ScreenSize:
             raise ValueError(f"Pantalla imposible: {self.width}x{self.height}")
 
 
+    def inside(self, p: ScreenPx) -> ScreenPx:
+        """El píxel de la pantalla más cercano."""
+        return ScreenPx(
+            int(_clamp(p.x, 0, self.width - 1)), int(_clamp(p.y, 0, self.height - 1))
+        )
+
+
 @dataclass(frozen=True, slots=True)
 class ScreenNorm:
     """Punto de la pantalla de 0 a 1. Aquí se filtra: así no influye la resolución."""

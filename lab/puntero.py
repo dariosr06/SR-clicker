@@ -4,33 +4,64 @@
 # Licensed under the GNU GPL v3.0. See LICENSE for details.
 # Built with dbv-specs-ops · https://github.com/davidbuenov/dbv-specs-ops
 # =============================================================================
-"""F0.5: mueve el puntero de Windows con el dedo índice.
+"""Puntero de prueba: el índice mueve, el pulgar es el botón izquierdo y el meñique el derecho.
 
 Empieza en pausa. F8 activa y pausa desde cualquier programa; mover el ratón también lo frena.
 Con la ventana delante: arrastra el rectángulo o usa las flechas para moverlo, + y - cambian
-su tamaño, T mide el temblor 5 s, E cambia el espejo y Escape o la X salen. No guarda imágenes.
+su tamaño, C quita o pone los clics, T mide el temblor 5 s, E cambia el espejo y Escape o la X salen. No guarda imágenes.
 
-@spec REQ-03, REQ-04, REQ-06, REQ-07, REQ-08, REQ-12, RNF-05, RNF-08, RNF-09
+@spec REQ-03, REQ-04, REQ-06, REQ-07, REQ-08, REQ-12, REQ-15, RNF-05, RNF-08, RNF-09
 """
 
 from __future__ import annotations
 
 import argparse
 import dataclasses
+import math
 import sys
 import threading
 import time
 from collections import deque
 
-from comun import MODELO, guardar_csv, resumir  # isort: skip  (antes que numpy)
+from comun import MODELO, RAIZ, guardar_csv, resumir  # isort: skip  (antes que numpy)
+
+sys.path.insert(0, str(RAIZ / "src"))
 
 import cv2
 import numpy as np
 
 import entrada_windows as win
 from medir_camara import BACKENDS
-from puntero_calculo import Arrastre, Control, Estado, a_pixeles, temblor
+from puntero_calculo import Arrastre, Estado, Zona, a_pixeles, temblor
+from sr_clicker.domain.control import (
+    ControlEvent,
+    ControlState,
+    ControlStateMachine,
+    CursorReading,
+    CursorVerdict,
+)
+from sr_clicker.domain.geometry import (
+    ActiveZone,
+    ImagePoint,
+    ScreenPx,
+    ScreenSize,
+    WorldPoint,
+)
+from sr_clicker.domain.gestures import GestureInterpreter, MouseButton
+from sr_clicker.domain.hand import Handedness, HandObservation
+from sr_clicker.domain.mapping import ZoneMapper
+from sr_clicker.domain.pointer import MoveTo, PointerCommand, PointerController
+from sr_clicker.domain.smoothing import PointSmoother
 
+NOMBRES = {MouseButton.LEFT: "izquierdo", MouseButton.RIGHT: "derecho"}
+ESTADOS = {
+    ControlState.PAUSED: Estado.PAUSADO,
+    ControlState.CALIBRATING: Estado.PAUSADO,
+    ControlState.FAILED: Estado.PAUSADO,
+    ControlState.SEARCHING: Estado.BUSCANDO,
+    ControlState.TRACKING: Estado.CONTROLANDO,
+    ControlState.YIELDED_TO_MOUSE: Estado.CEDIDO,
+}
 VENTANA = "SR Clicker - prueba"
 VISTA = (640, 360)
 PASO = 0.02
@@ -45,53 +76,120 @@ COLORES = {
 
 
 class Puntero:
-    """Une las respuestas de MediaPipe con el puntero. Cada una llega en un hilo suyo."""
+    """Une MediaPipe, la lógica de `src/sr_clicker/domain` y Windows.
 
-    def __init__(self, control: Control, dispositivo=win) -> None:
-        self.control = control
+    Cada respuesta del modelo llega en un hilo suyo.
+    """
+
+    def __init__(self, pantalla: tuple[int, int], dispositivo=win, clics: bool = True) -> None:
+        self.controlador = PointerController(
+            PointSmoother(ScreenSize(*pantalla)), ControlStateMachine(hotkey_ready=True)
+        )
+        self.controlador.gestures = GestureInterpreter() if clics else None
+        self.pantalla = pantalla
         self.activo = threading.Event()
         self.cerrojo = threading.Lock()
         self.mano: list[tuple[float, float]] | None = None
         self.capturas: dict[int, float] = {}
         self.propia_ms: deque[float] = deque(maxlen=20000)
         self.medida: list[tuple[float, float, int, int]] | None = None
+        self.clics = {"izquierdo": 0, "derecho": 0}
+        self.ultimo_clic = ("", -math.inf)
+        self.bloqueos = 0
+        self._destino = (0, 0)
         self._disp = dispositivo
+        self.zona = Zona()
+
+    @property
+    def zona(self) -> Zona:
+        return self._zona
+
+    @zona.setter
+    def zona(self, z: Zona) -> None:
+        self._zona = z
+        rectangulo = ActiveZone(ImagePoint(*z.centro), z.ancho, z.alto)
+        self.controlador.mapper = ZoneMapper(rectangulo, z.espejo)
+
+    @property
+    def estado(self) -> Estado:
+        return ESTADOS[self.controlador.state] if self.activo.is_set() else Estado.PAUSADO
+
+    def pausar(self) -> None:
+        """No espera a nadie: ni siquiera al modelo si está atascado. @spec REQ-06, RNF-09"""
+        self.activo.clear()
+        self._disp.soltar_todo()
 
     def alternar(self) -> None:
-        """La llama el hilo de la tecla. Pausar no espera a nadie."""
+        """La llama el hilo de la tecla."""
         if self.activo.is_set():
-            self.activo.clear()
+            self.pausar()
         else:
             with self.cerrojo:
-                self.control.reiniciar()
+                self.controlador.handle(ControlEvent.PAUSE)
+                self.controlador.handle(ControlEvent.ACTIVATE)
             self.activo.set()
 
+    def alternar_clics(self) -> None:
+        with self.cerrojo:
+            con = self.controlador.gestures is None
+            self.controlador.gestures = GestureInterpreter() if con else None
+        self._disp.soltar_todo()
+
     def respuesta(self, resultado, _imagen, ts: int) -> None:
-        """Un resultado del modelo: decide y mueve."""
+        """Un resultado del modelo: decide, mueve y pulsa."""
         with self.cerrojo:
             capturado = self.capturas.pop(ts, None)
-            hay = bool(resultado.hand_landmarks)
-            imagen = [(p.x, p.y) for p in resultado.hand_landmarks[0]] if hay else None
-            mundo = [(p.x, p.y, p.z) for p in resultado.hand_world_landmarks[0]] if hay else None
-            self.mano = imagen
+            mano = self._mano(resultado)
+            self.mano = [(p.x, p.y) for p in mano.landmarks] if mano else None
             if capturado is not None and self.activo.is_set():
-                destino = self.control.actualizar(
-                    imagen, mundo, self._disp.posicion(), self._disp.boton_pulsado(), capturado
-                )
-                # Se vuelve a mirar justo antes de mover, por si se acaba de pausar.
-                if destino is not None and self.activo.is_set():
-                    self._disp.mover(*destino)
-                    self.propia_ms.append((time.perf_counter() - capturado) * 1000)
-                    if self.medida is not None and self.control.crudo is not None:
-                        crudo = a_pixeles(self.control.crudo, self.control.pantalla)
-                        self.medida.append((*crudo, *destino))
+                real = CursorReading(ScreenPx(*self._disp.posicion()), self._disp.boton_pulsado())
+                orden = self.controlador.update(mano, real, capturado)
+                self.bloqueos += self.controlador.verdict is CursorVerdict.BLOCKED
+                self._cumplir(orden, capturado)
+                if mano is not None and self.controlador.state is ControlState.TRACKING:
+                    self._anotar(mano)
+
+    @staticmethod
+    def _mano(r) -> HandObservation | None:
+        hay = bool(r.hand_landmarks)
+        return (
+            HandObservation(
+                tuple(ImagePoint(p.x, p.y) for p in r.hand_landmarks[0]),
+                tuple(WorldPoint(p.x, p.y, p.z) for p in r.hand_world_landmarks[0]),
+                Handedness.LEFT if r.handedness[0][0].category_name == "Left" else Handedness.RIGHT,
+                r.handedness[0][0].score,
+            )
+            if hay
+            else None
+        )
+
+    def _cumplir(self, orden: PointerCommand, capturado: float) -> None:
+        """Vuelve a mirar la pausa antes de cada cosa, por si se acaba de pulsar F8."""
+        if isinstance(orden, MoveTo) and self.activo.is_set():
+            self._destino = (orden.target.x, orden.target.y)
+            self._disp.mover(*self._destino)
+            self.propia_ms.append((time.perf_counter() - capturado) * 1000)
+        for accion in orden.buttons:
+            nombre = NOMBRES[accion.button]
+            if self.activo.is_set() or not accion.pressed:
+                self._disp.boton(nombre, accion.pressed)
+            if accion.pressed:
+                self.clics[nombre] += 1
+                self.ultimo_clic = (nombre, time.perf_counter())
+        if not self.activo.is_set():
+            self._disp.soltar_todo()
+
+    def _anotar(self, mano: HandObservation) -> None:
+        crudo = self.controlador.mapper.map(mano.index_tip())
+        if self.medida is not None and crudo is not None:
+            self.medida.append((*a_pixeles((crudo.x, crudo.y), self.pantalla), *self._destino))
 
 
 def dibujar(imagen: np.ndarray, p: Puntero, fps: float, aviso: str) -> np.ndarray:
-    zona = p.control.zona
+    zona = p.zona
     vista = cv2.resize(imagen, VISTA, interpolation=cv2.INTER_AREA)
     vista = cv2.flip(vista, 1) if zona.espejo else vista
-    estado = p.control.estado if p.activo.is_set() else Estado.PAUSADO
+    estado = p.estado
     color = COLORES[estado]
 
     def pixel(x: float, y: float) -> tuple[int, int]:
@@ -105,7 +203,13 @@ def dibujar(imagen: np.ndarray, p: Puntero, fps: float, aviso: str) -> np.ndarra
         cv2.circle(vista, pixel(*punto), 7 if i == 8 else 2, (255, 194, 76), -1 if i != 8 else 2)
     cv2.rectangle(vista, (0, 0), (VISTA[0], 28), (26, 23, 20), -1)
     cv2.putText(vista, estado.value, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 1, cv2.LINE_AA)
-    pie = aviso or f"{fps:.0f} fps | zona {zona.ancho:.0%} | arrastra o flechas  +/- tamano  T temblor  E espejo  Esc"
+    nombre, cuando = p.ultimo_clic
+    if time.perf_counter() - cuando < 0.8:
+        texto = f"CLIC {nombre.upper()}"
+    else:
+        texto = "clics si" if p.controlador.gestures is not None else "clics NO"
+    cv2.putText(vista, texto, (470, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (138, 214, 91), 1, cv2.LINE_AA)
+    pie = aviso or f"{fps:.0f} fps | zona {zona.ancho:.0%} | arrastra o flechas  +/- tamano  C clics  T temblor  E espejo  Esc"
     cv2.rectangle(vista, (0, VISTA[1] - 24), VISTA, (26, 23, 20), -1)
     cv2.putText(vista, pie, (8, VISTA[1] - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (239, 236, 232), 1, cv2.LINE_AA)
     return vista
@@ -129,9 +233,9 @@ def conectar_raton(p: Puntero) -> None:
     def al_usar(evento: int, x: int, y: int, _marcas: int, _dato: object) -> None:
         vista = (x / VISTA[0], y / VISTA[1])
         if evento == cv2.EVENT_LBUTTONDOWN:
-            arrastre.pulsar(p.control.zona, vista)
+            arrastre.pulsar(p.zona, vista)
         elif evento == cv2.EVENT_MOUSEMOVE:
-            p.control.zona = arrastre.mover(p.control.zona, vista)
+            p.zona = arrastre.mover(p.zona, vista)
         elif evento == cv2.EVENT_LBUTTONUP:
             arrastre.soltar()
 
@@ -155,7 +259,7 @@ def bucle(camara: cv2.VideoCapture, modelo, mp, p: Puntero) -> None:
         if bien and (vista_previa is None or not np.array_equal(muestra, vista_previa)):
             repetido_desde, vista_previa = ahora, muestra.copy()
         if ahora - repetido_desde > 0.5 and p.activo.is_set():
-            p.activo.clear()  # imagen congelada o cámara perdida: nunca mover a ciegas
+            p.pausar()  # imagen congelada o cámara perdida: nunca mover a ciegas
             aviso = "Camara sin imagen nueva: en pausa"
         if bien:
             fps = 0.9 * fps + 0.1 / max(ahora - previo, 1e-3)
@@ -175,29 +279,32 @@ def bucle(camara: cv2.VideoCapture, modelo, mp, p: Puntero) -> None:
             cv2.imshow(VENTANA, dibujar(imagen, p, fps, aviso))
         tecla = cv2.waitKeyEx(1)
         cerrada = bien and cv2.getWindowProperty(VENTANA, cv2.WND_PROP_VISIBLE) < 1
-        zona = p.control.zona
+        zona = p.zona
         if tecla == ord("t"):
             p.medida, fin_medida = [], ahora + 5
             aviso = "Midiendo 5 s: senala y deja el dedo quieto"
+        elif tecla == ord("c"):
+            p.alternar_clics()
         elif tecla == ord("e"):
-            p.control.zona = dataclasses.replace(zona, espejo=not zona.espejo)
+            p.zona = dataclasses.replace(zona, espejo=not zona.espejo)
         elif tecla in FLECHAS:
             vx, vy = zona.a_vista(zona.centro)
             dx, dy = FLECHAS[tecla]
-            p.control.zona = zona.ajustada(centro=zona.a_vista((vx + dx, vy + dy)))
+            p.zona = zona.ajustada(centro=zona.a_vista((vx + dx, vy + dy)))
         elif tecla in (ord("+"), ord("-")):
             paso = 0.05 if tecla == ord("+") else -0.05
-            p.control.zona = zona.ajustada(lado=zona.ancho + paso)
+            p.zona = zona.ajustada(lado=zona.ancho + paso)
 
 
 def main() -> int:
     analizador = argparse.ArgumentParser(description=__doc__)
     analizador.add_argument("--indice", type=int, default=0)
     analizador.add_argument("--backend", choices=BACKENDS, default="dshow")
+    analizador.add_argument("--sin-clics", action="store_true", help="solo mover")
     args = analizador.parse_args()
 
     win.usar_pixeles_reales()
-    p = Puntero(Control(win.tamano_pantalla()))
+    p = Puntero(win.tamano_pantalla(), clics=not args.sin_clics)
     tecla = win.TeclaGlobal(p.alternar)
     if not tecla.iniciar():
         print("Otro programa usa F8. Sin tecla de pausa no se puede activar.", file=sys.stderr)
@@ -220,19 +327,20 @@ def main() -> int:
             with vision.HandLandmarker.create_from_options(opciones) as modelo:
                 print("Listo. Pulsa F8 para activar o pausar.")
                 bucle(camara, modelo, mp, p)
-                p.activo.clear()
+                p.pausar()
         else:
             print("No se puede abrir la cámara. ¿Está Iriun abierto?", file=sys.stderr)
             codigo = 1
     finally:
-        p.activo.clear()
+        p.pausar()
         camara.release()
         cv2.destroyAllWindows()
         tecla.parar()
     if p.propia_ms:
         print("Latencia propia:", resumir(list(p.propia_ms)), "ms (límite P95 33)")
         guardar_csv("puntero.csv", ("ms",), [(round(v, 2),) for v in p.propia_ms])
-        print("Movimientos ignorados por Windows:", p.control.arbitro.bloqueos)
+        print("Clics:", p.clics)
+        print("Movimientos ignorados por Windows:", p.bloqueos)
     return codigo
 
 

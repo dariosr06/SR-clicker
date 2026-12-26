@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 RAIZ = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(RAIZ / "lab"))
@@ -24,7 +25,7 @@ import pytest  # noqa: E402
 
 import entrada_windows as win  # noqa: E402
 from puntero import Puntero, dibujar  # noqa: E402
-from puntero_calculo import Control, Estado  # noqa: E402
+from puntero_calculo import Estado  # noqa: E402
 
 FOTO = RAIZ / "data" / "pointing_up.jpg"
 
@@ -33,12 +34,22 @@ class RatonFalso:
     def __init__(self) -> None:
         self.actual = (960, 540)
         self.recorrido: list[tuple[int, int]] = []
+        self.pulsados: set[str] = set()
+        self.botones: list[tuple[str, bool]] = []
 
     def posicion(self) -> tuple[int, int]:
         return self.actual
 
     def boton_pulsado(self) -> bool:
         return False
+
+    def boton(self, nombre: str, pulsar: bool) -> bool:
+        self.botones.append((nombre, pulsar))
+        (self.pulsados.add if pulsar else self.pulsados.discard)(nombre)
+        return True
+
+    def soltar_todo(self) -> None:
+        self.pulsados.clear()
 
     def mover(self, x: int, y: int) -> bool:
         self.actual = (x, y)
@@ -53,7 +64,7 @@ def test_mano_que_se_mueve_lleva_el_puntero_y_la_pausa_lo_para() -> None:
     from mediapipe.tasks.python import BaseOptions, vision
 
     raton = RatonFalso()
-    p = Puntero(Control((1920, 1080)), raton)
+    p = Puntero((1920, 1080), raton)
     opciones = vision.HandLandmarkerOptions(
         base_options=BaseOptions(model_asset_buffer=MODELO.read_bytes()),
         running_mode=vision.RunningMode.LIVE_STREAM,
@@ -77,7 +88,7 @@ def test_mano_que_se_mueve_lleva_el_puntero_y_la_pausa_lo_para() -> None:
         for i in range(75):
             ultimo = enviar(i)
         time.sleep(0.15)
-        assert p.control.estado is Estado.CONTROLANDO
+        assert p.estado is Estado.CONTROLANDO
         assert len(raton.recorrido) > 55
         # La mano va a la derecha de la imagen, que en espejo es la izquierda del usuario.
         assert raton.recorrido[-1][0] < raton.recorrido[5][0] - 200
@@ -87,6 +98,7 @@ def test_mano_que_se_mueve_lleva_el_puntero_y_la_pausa_lo_para() -> None:
         for i in range(75, 90):
             enviar(i)
         assert len(raton.recorrido) == movimientos
+    assert raton.botones == []  # señalar no es hacer clic
     assert dibujar(ultimo, p, 30, "").shape == (360, 640, 3)
 
 
@@ -123,3 +135,53 @@ def test_tecla_global_avisa_y_se_suelta() -> None:
     otra = win.TeclaGlobal(aviso.set, F24)
     assert otra.iniciar()
     otra.parar()
+
+
+@pytest.fixture
+def enviados(monkeypatch) -> list[int]:
+    """Lo que se mandaría a Windows, sin mandarlo."""
+    marcas: list[int] = []
+    monkeypatch.setattr(win, "_pulsados", set())
+    monkeypatch.setattr(win, "_soltado_en", {})
+    monkeypatch.setattr(win, "_enviar", lambda raton: marcas.append(raton.marcas) or True)
+    return marcas
+
+
+def test_botones_se_sueltan_una_vez_y_solo_si_son_nuestros(enviados) -> None:
+    """@spec REQ-15"""
+    win.boton("izquierdo", False)  # sería el botón real del usuario
+    assert enviados == []
+    win.boton("izquierdo", True)
+    win.boton("izquierdo", True)
+    win.boton("derecho", True)
+    win.soltar_todo()
+    win.soltar_todo()
+    assert enviados[:2] == [0x0002, 0x0008]
+    assert sorted(enviados[2:]) == [0x0004, 0x0010]
+
+
+def test_nuestro_boton_no_parece_el_raton_del_usuario(enviados, monkeypatch) -> None:
+    """Si lo pareciera, cada clic cedería el control. @spec REQ-07, REQ-15"""
+    bajados = {0x01}
+    monkeypatch.setattr(
+        win, "user32", SimpleNamespace(GetAsyncKeyState=lambda c: -32768 if c in bajados else 0)
+    )
+    assert win.boton_pulsado()  # el usuario
+    win.boton("izquierdo", True)
+    assert not win.boton_pulsado()
+    bajados.add(0x02)
+    assert win.boton_pulsado()  # el usuario pulsa el otro
+    bajados.clear()
+    win.soltar_todo()
+
+
+def test_pausar_con_un_boton_pulsado_lo_suelta() -> None:
+    """Aunque el hilo del modelo tenga el cerrojo y no conteste. @spec REQ-06, REQ-15"""
+    raton = RatonFalso()
+    p = Puntero((1920, 1080), raton)
+    p.alternar()
+    raton.boton("izquierdo", True)
+    with p.cerrojo:
+        p.alternar()
+    assert raton.pulsados == set()
+    assert p.estado is Estado.PAUSADO

@@ -21,7 +21,8 @@ from .control import (
     HandPresence,
 )
 from .geometry import ScreenNorm, ScreenPx, ScreenSize
-from .hand import FingerReader, HandObservation
+from .gestures import ButtonAction, GestureInterpreter
+from .hand import FingerReader, FingerState, HandObservation
 from .mapping import PointerMapper, ZoneMapper
 from .smoothing import NOMINAL_FPS, PointSmoother, Reacquisition
 
@@ -30,10 +31,15 @@ from .smoothing import NOMINAL_FPS, PointSmoother, Reacquisition
 class Hold:
     """No mover el puntero."""
 
+    buttons: tuple[ButtonAction, ...] = ()
+
 
 @dataclass(frozen=True, slots=True)
 class MoveTo:
+    """Mover y, después, cambiar los botones que se indiquen."""
+
     target: ScreenPx
+    buttons: tuple[ButtonAction, ...] = ()
 
 
 PointerCommand: TypeAlias = Hold | MoveTo
@@ -53,8 +59,10 @@ class PointerController:
     presence: HandPresence = field(default_factory=HandPresence)
     fingers: FingerReader = field(default_factory=FingerReader)
     reacquisition: Reacquisition = field(default_factory=Reacquisition)
+    gestures: GestureInterpreter | None = None  # sin él no hay clics
     verdict: CursorVerdict = field(default=CursorVerdict.OURS, init=False)
     _last_target: ScreenPx | None = field(default=None, init=False)
+    _raised: FingerState | None = field(default=None, init=False)
 
     @property
     def screen(self) -> ScreenSize:
@@ -65,10 +73,13 @@ class PointerController:
         return self.machine.state
 
     def handle(self, event: ControlEvent) -> ControlState:
-        """Órdenes de fuera: activar, pausar, calibrar o avisar de un fallo."""
+        """Órdenes de fuera: activar, pausar, calibrar o avisar de un fallo.
+
+        Quien la llame debe soltar después los botones que tuviera pulsados. @spec REQ-15
+        """
         was_active = self.state.active
         state = self.machine.on_event(event)
-        if state.active and not was_active:
+        if state.active != was_active:
             self._forget()
         return state
 
@@ -89,6 +100,10 @@ class PointerController:
         command: PointerCommand = Hold()
         if self.state is ControlState.TRACKING and target is not None:
             command = self._move(target, cursor, now, before is not ControlState.TRACKING)
+        elif self.state is not ControlState.TRACKING and self.gestures is not None:
+            command = Hold(self.gestures.release_all())
+        elif hand is not None and self.gestures is not None:
+            self.gestures.interrupt()
         return command
 
     def _forget(self) -> None:
@@ -98,10 +113,13 @@ class PointerController:
         self.presence.reset()
         self.fingers.reset()
         self.verdict = CursorVerdict.OURS
+        if self.gestures is not None:
+            self.gestures.release_all()
 
     def _target(self, hand: HandObservation | None) -> ScreenNorm | None:
         usable = hand is not None and hand.is_finite()
-        pointing = usable and self.fingers.read(hand).is_pointing()
+        self._raised = self.fingers.read(hand) if hand is not None and usable else None
+        pointing = self._raised is not None and self._raised.is_pointing()
         return self.mapper.map(hand.index_tip()) if hand is not None and pointing else None
 
     def _judge_mouse(self, cursor: CursorReading, now: float) -> None:
@@ -126,11 +144,19 @@ class PointerController:
             since = now - 1 / NOMINAL_FPS if blocked else now
             self.reacquisition.begin(current, smooth, since)
         pixel = self.reacquisition.apply(smooth, now).to_px(self.screen)
+        buttons: tuple[ButtonAction, ...] = ()
+        if self.gestures is not None and self._raised is not None:
+            was_frozen = self.gestures.frozen
+            pixel, buttons = self.gestures.update(self._raised, pixel, now)
+            pixel = self.screen.inside(pixel)
+            if was_frozen and not self.gestures.frozen:
+                pixel = self._last_target or cursor.position
+                self.reacquisition.begin(ScreenNorm.from_px(pixel, self.screen), smooth, now)
         # Repetir el mismo píxel devolvería a su sitio un ratón que se mueve despacio y nunca
         # se notaría que lo están usando.
-        command: PointerCommand = Hold()
+        command: PointerCommand = Hold(buttons)
         if blocked or pixel != self._last_target:
             self.arbiter.note_request(cursor.position, pixel)
             self._last_target = pixel
-            command = MoveTo(pixel)
+            command = MoveTo(pixel, buttons)
         return command

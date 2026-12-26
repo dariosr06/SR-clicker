@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import ctypes
 import threading
+import time
 from collections.abc import Callable
 from ctypes import wintypes
 
@@ -20,7 +21,11 @@ MOVER, ABSOLUTO = 0x0001, 0x8000
 WM_HOTKEY, WM_QUIT = 0x0312, 0x0012
 SIN_REPETIR = 0x4000
 VK_F8 = 0x77
-BOTONES = (0x01, 0x02, 0x04)
+BOTONES = {"izquierdo": 0x01, "derecho": 0x02, "central": 0x04}
+PULSAR = {"izquierdo": 0x0002, "derecho": 0x0008}
+SOLTAR = {"izquierdo": 0x0004, "derecho": 0x0010}
+# Windows puede tardar un momento en dar por soltado un botón nuestro.
+MARGEN_S = 0.1
 
 
 class _Raton(ctypes.Structure):
@@ -61,8 +66,47 @@ def posicion() -> tuple[int, int]:
     return p.x, p.y
 
 
+_cerrojo = threading.Lock()
+_pulsados: set[str] = set()
+_soltado_en: dict[str, float] = {}
+
+
 def boton_pulsado() -> bool:
-    return any(user32.GetAsyncKeyState(b) & 0x8000 for b in BOTONES)
+    """Algún botón del ratón de verdad. No cuenta los que ha pulsado este programa."""
+    ahora = time.perf_counter()
+    ajenos = [
+        codigo
+        for nombre, codigo in BOTONES.items()
+        if nombre not in _pulsados and ahora - _soltado_en.get(nombre, 0.0) > MARGEN_S
+    ]
+    return any(user32.GetAsyncKeyState(codigo) & 0x8000 for codigo in ajenos)
+
+
+def _enviar(raton: _Raton) -> bool:
+    entrada = _Entrada(0, raton)
+    return user32.SendInput(1, ctypes.byref(entrada), ctypes.sizeof(_Entrada)) == 1
+
+
+def boton(nombre: str, pulsar: bool) -> bool:
+    """Pulsa o suelta. Soltar algo que no pulsamos no hace nada. @spec REQ-15"""
+    bien = True
+    with _cerrojo:
+        toca = pulsar != (nombre in _pulsados)
+        if toca and pulsar:
+            _pulsados.add(nombre)
+        elif toca:
+            _soltado_en[nombre] = time.perf_counter()
+            _pulsados.discard(nombre)
+        if toca:
+            marca = PULSAR[nombre] if pulsar else SOLTAR[nombre]
+            bien = _enviar(_Raton(0, 0, 0, marca, 0, 0))
+    return bien
+
+
+def soltar_todo() -> None:
+    """Desde cualquier hilo y en cualquier momento: ningún botón se queda pulsado."""
+    for nombre in tuple(_pulsados):
+        boton(nombre, False)
 
 
 def normalizar(pixel: int, total: int) -> int:
@@ -73,9 +117,7 @@ def normalizar(pixel: int, total: int) -> int:
 def mover(x: int, y: int) -> bool:
     """Mueve el puntero en la pantalla principal. @spec REQ-03"""
     ancho, alto = tamano_pantalla()
-    raton = _Raton(normalizar(x, ancho), normalizar(y, alto), 0, MOVER | ABSOLUTO, 0, 0)
-    entrada = _Entrada(0, raton)
-    return user32.SendInput(1, ctypes.byref(entrada), ctypes.sizeof(_Entrada)) == 1
+    return _enviar(_Raton(normalizar(x, ancho), normalizar(y, alto), 0, MOVER | ABSOLUTO, 0, 0))
 
 
 class TeclaGlobal(threading.Thread):

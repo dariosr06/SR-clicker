@@ -105,6 +105,16 @@ Una sesión de Dario (2026-12-26): 8 intentos por dedo y 12 s moviendo la mano. 
 - **Primera versión del análisis, corregida:** elegía el corte con más aciertos y daba 5 falsos del meñique al moverse. Las reacciones tardías lo sesgaban. El umbral a medio camino entre medianas y la retirada de las medidas sobre la imagen plana se decidieron viendo estos datos: hay que confirmarlos con una sesión nueva.
 - **Límites:** una persona, una mano, una luz y 8 intentos por dedo. REQ-15 pide 40 por dedo.
 
+## Clics, con la grabación de F0.7
+
+La misma sesión de Dario, pasada por el programa de prueba completo con un ratón falso (2026-12-26):
+
+- 16 clics: 15 en su sitio y con su botón. El otro sale de la fase 11, donde subió primero el pulgar.
+- Falta uno: en la fase 17 el meñique ya venía levantado de la 16, con los dos dedos arriba, y eso no pulsa a propósito.
+- Ningún clic en los 12 s moviendo la mano.
+- Desvío respecto a donde apuntaba: mediana 0 px, P95 26 px. Uno de los 16 se convirtió en arrastre sin querer.
+- **No es una validación:** las reglas se eligieron con estos mismos datos. REQ-15 pide 40 intentos por dedo.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:
