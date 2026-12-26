@@ -61,7 +61,26 @@ Con 225 ms de retardo, un ratón normal pierde casi la mitad de su rendimiento y
 
 - La pose de señalar, con fotos oficiales de MediaPipe: solo «índice arriba» da positivo. Pulgar arriba, puño, victoria y mano abierta, no. El índice queda a 157° y los dedos recogidos, a unos 50°.
 - Ensayo con el modelo real y un ratón falso: la mano mueve el puntero en el sentido correcto y la pausa lo detiene.
-- **Prueba de Dario con su mano (2026-12-26):** funciona «bastante bien», con un temblor leve. Es su impresión: aún no hay cifras de temblor ni de latencia propia. Pidió poder mover la zona además de cambiar su tamaño; añadido.
+- **Prueba de Dario con su mano (2026-12-26):** funciona «bastante bien», con un temblor leve. Pidió poder mover la zona además de cambiar su tamaño; añadido.
+
+## F0.6 · Temblor con la mano de Dario
+
+Una sola medida de 5 s (148 muestras), cámara por Wi-Fi. Datos en `data/resultados/temblor-dario-2026-12-26.csv`.
+
+| | Sin filtro | Ajuste inicial | **Ajuste elegido** |
+|---|---|---|---|
+| Temblor rápido, P95 | 8,1 px | 6,0 px | **4,3 px** |
+| Fotogramas con el puntero quieto | — | 34 % | **58 %** |
+| Todo el movimiento, P95 (RNF-01, límite 10) | 32,5 px | 32,0 px | **28,9 px: no cumple** |
+| Retraso a mitad de recorrido, 1000 / 250 px | 0 | 13 / 32 ms | **11 / 30 ms** |
+| Retraso en llegar al destino, 1000 / 250 px | 0 | 22 / 41 ms | **44 / 70 ms** |
+
+- Las cifras de temblor del ajuste elegido salen de pasar los datos grabados por el código final; las de retraso, de movimientos simulados.
+- **Elegido:** corte mínimo 1 Hz, beta 15 y holgura de 8 px. Salió de comparar 300 ajustes; en las dos mitades de la medida mejora al inicial.
+- **Qué es el movimiento restante:** la mano se desplazó despacio, unos 18 × 58 px. Más del 80 % está por debajo de 1 Hz, como un movimiento voluntario lento. Ningún ajuste de filtro probado bajó RNF-01 de 30,9 px.
+- **Consecuencia:** RNF-01 mide deriva y temblor juntos. No se cambia; queda decidir si se separan. Ampliar la zona reduce ambos en proporción.
+- **Latencia propia (RNF-05, límite P95 33 ms):** 33,0 y 34,1 ms en dos sesiones, justo en el límite. Había otro proceso pesado de Python en marcha: repetir con el PC libre.
+- **Sin comprobar:** el ajuste elegido con la mano real, y el resultado con más de una medida.
 
 ## Repetir las medidas
 

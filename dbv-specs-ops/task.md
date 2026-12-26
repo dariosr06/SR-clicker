@@ -4,7 +4,7 @@
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
 * **Estado actual**: F0 en curso. Solo hay scripts de medición en `lab/`.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: medir temblor con la tecla T y afinar el filtro; después F0.7, pulgar y meñique.
+* **Próximo paso**: que Dario pruebe el nuevo ajuste del temblor; después F0.7, pulgar y meñique.
 
 ## Checklist de Tareas
 
@@ -33,6 +33,6 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 ## 🔄 Context Snapshot / Snapshot de Contexto
 
 > **Última actualización:** 2026-12-26
-> **Punto exacto:** puntero mínimo (`lab/puntero.py`) probado por Dario: funciona, con temblor leve. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
+> **Punto exacto:** puntero mínimo (`lab/puntero.py`) probado por Dario: funciona. Temblor afinado con sus datos (beta 15, holgura 8 px), falta que lo pruebe. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
 > **Pendiente:** resto de F0.1 (espejo, congelación, mano) y F0.4, F0.6 y F0.7.
-> **Próximo paso:** con `temblor.csv` de Dario, elegir `corte_minimo` y `beta` simulando sobre los datos crudos.
+> **Próximo paso:** F0.7. Decidir con Dario si RNF-01 separa deriva y temblor.

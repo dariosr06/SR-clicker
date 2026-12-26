@@ -58,7 +58,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `PointerMapper` | Interfaz: de punto de imagen a pantalla | REQ-03 |
 | `ZoneMapper` | Zona rectangular por defecto | REQ-08 |
 | `HomographyMapper` | Zona calibrada con cuatro esquinas; rechaza puntos fuera de su rango válido | REQ-09 |
-| `PointSmoother` | Un `OneEuroFilter` de la librería para cada eje | REQ-04 |
+| `PointSmoother` | Un `OneEuroFilter` de la librería para cada eje, más una holgura de 8 px que calla el temblor pequeño | REQ-04 |
 | `Reacquisition` | Transición de 150 ms al recuperar la mano | REQ-05 |
 | `CursorArbiter` | Compara la posición pedida con la real: es nuestra, la movió el ratón o Windows la bloqueó | REQ-07, R6 |
 | `ControlStateMachine` | Estados y transiciones válidas | REQ-05, REQ-06, REQ-07 |
@@ -110,7 +110,7 @@ Reglas:
 
 ### Orden del cálculo
 
-`punto del índice → mapeo → límites → filtro One Euro → transición → píxeles (de 0 a ancho-1 y de 0 a alto-1)`
+`punto del índice → mapeo → límites → filtro One Euro → holgura → transición → píxeles (de 0 a ancho-1 y de 0 a alto-1)`
 
 - El filtro va **después** del mapeo, en coordenadas de pantalla de 0 a 1. Así `beta`, que depende de las unidades, no cambia al variar la resolución o la zona.
 - El modelo recibe la imagen **sin espejo**, porque invertirla cambia mano izquierda por derecha. El espejo se aplica al mapear y al dibujar la vista previa, y se guarda por cámara, porque algunas ya entregan la imagen invertida. MediaPipe 1.5 documenta que con la imagen en espejo la mano sale cambiada; se comprueba con Iriun en F0.1.

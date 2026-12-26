@@ -122,12 +122,12 @@ def a_pixeles(p: Punto, pantalla: tuple[int, int]) -> tuple[int, int]:
 class Suavizador:
     """One Euro en cada eje, en coordenadas de pantalla de 0 a 1. @spec REQ-04
 
-    Valores de partida, sin afinar: 1 Hz con el dedo quieto y unos 9 Hz cruzando la pantalla
-    en un segundo.
+    Elegidos simulando 300 ajustes sobre 5 s de la mano de Dario (docs/MEDICIONES.md, F0.6).
+    Hay que repetirlo con otra cámara.
     """
 
     corte_minimo: float = 1.0
-    beta: float = 8.0
+    beta: float = 15.0
     _filtros: tuple[OneEuroFilter, OneEuroFilter] | None = None
 
     def reiniciar(self) -> None:
@@ -141,6 +141,33 @@ class Suavizador:
             )
         fx, fy = self._filtros
         return fx(p[0], t), fy(p[1], t)
+
+
+@dataclass(slots=True)
+class Holgura:
+    """El puntero va atado al dedo con una cuerda corta. @spec REQ-04
+
+    Mientras el dedo no se aleje más que la cuerda, el puntero no se mueve; después lo sigue
+    sin saltos. Quita el temblor pequeño que el filtro deja pasar.
+    """
+
+    radio: float = 8.0
+    _actual: Punto | None = None
+
+    def reiniciar(self) -> None:
+        self._actual = None
+
+    def seguir(self, p: Punto, pantalla: tuple[int, int]) -> tuple[int, int]:
+        """De pantalla (0 a 1) a píxel. Estira el recorrido para llegar a los bordes."""
+        margen = self.radio + 1
+        meta = tuple(v * (t - 1 + 2 * margen) - margen for v, t in zip(p, pantalla))
+        anterior = self._actual or meta
+        dx, dy = meta[0] - anterior[0], meta[1] - anterior[1]
+        distancia = math.hypot(dx, dy)
+        avance = 1 - self.radio / distancia if distancia > self.radio else 0.0
+        self._actual = (anterior[0] + dx * avance, anterior[1] + dy * avance)
+        x, y = (min(t - 1, max(0, round(v))) for v, t in zip(self._actual, pantalla))
+        return x, y
 
 
 @dataclass(slots=True)
@@ -197,16 +224,21 @@ class Control:
     zona: Zona = field(default_factory=Zona)
     pose: Pose = field(default_factory=Pose)
     suavizador: Suavizador = field(default_factory=Suavizador)
+    holgura: Holgura = field(default_factory=Holgura)
     arbitro: Arbitro = field(default_factory=Arbitro)
     gracia_s: float = 0.15
     estado: Estado = Estado.PAUSADO
     crudo: Punto | None = None
     _ultimo: float = -math.inf
 
+    def _soltar(self) -> None:
+        self.suavizador.reiniciar()
+        self.holgura.reiniciar()
+
     def reiniciar(self) -> None:
         """Al activar o pausar: nada de lo anterior debe influir."""
         self.pose.activa = False
-        self.suavizador.reiniciar()
+        self._soltar()
         self.arbitro.reiniciar()
         self._ultimo = -math.inf
         self.estado = Estado.BUSCANDO
@@ -225,14 +257,14 @@ class Control:
         destino = None
         if not libre:
             self.estado = Estado.CEDIDO
-            self.suavizador.reiniciar()
+            self._soltar()
         elif senala and imagen is not None:
             if t - self._ultimo > self.gracia_s:
-                self.suavizador.reiniciar()
+                self._soltar()
             self._ultimo = t
             self.estado = Estado.CONTROLANDO
             self.crudo = self.zona.a_pantalla(imagen[PUNTA_INDICE])
-            destino = a_pixeles(self.suavizador.filtrar(self.crudo, t), self.pantalla)
+            destino = self.holgura.seguir(self.suavizador.filtrar(self.crudo, t), self.pantalla)
             self.arbitro.anotar(real, destino)
         elif t - self._ultimo > self.gracia_s:
             self.estado = Estado.BUSCANDO

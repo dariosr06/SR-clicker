@@ -23,6 +23,7 @@ from puntero_calculo import (  # noqa: E402
     Arrastre,
     Control,
     Estado,
+    Holgura,
     Pose,
     Suavizador,
     Zona,
@@ -123,6 +124,30 @@ def test_suavizador_reduce_temblor_y_sigue_al_dedo() -> None:
     recorrido = [s.filtrar((min(1.0, i * DT), 0.5), i * DT)[0] for i in range(45)]
     assert recorrido[29] > 0.90  # cruzando la pantalla en 1 s va menos de un 7 % por detrás
     assert recorrido[-1] == pytest.approx(1.0, abs=0.01)
+
+
+def test_holgura_calla_el_temblor_y_sigue_sin_saltos() -> None:
+    """@spec REQ-04"""
+    h = Holgura()
+    inicio = h.seguir((0.5, 0.5), PANTALLA)
+    assert h.seguir((0.5 + 6 / 1919, 0.5), PANTALLA) == inicio
+    pasos = [h.seguir((0.5 + i / 1919, 0.5), PANTALLA)[0] for i in range(6, 60)]
+    assert max(b - a for a, b in zip(pasos, pasos[1:])) <= 2
+    assert pasos[-1] - inicio[0] == pytest.approx(59 - 8, abs=2)
+
+
+def test_con_filtro_y_holgura_se_llega_a_las_cuatro_esquinas() -> None:
+    """@spec REQ-03, REQ-04"""
+    c = nuevo()
+    real, t = (960, 540), 0.0
+    for x, y, esquina in (
+        (0.75, 0.25, (0, 0)),
+        (0.25, 0.25, (1919, 0)),
+        (0.25, 0.75, (1919, 1079)),
+        (0.75, 0.75, (0, 1079)),
+    ):
+        real, t = simular(c, [(0.5, 0.5)] * 20 + [(x, y)] * 60, real, t)
+        assert real == esquina
 
 
 def test_empieza_en_pausa() -> None:
