@@ -82,9 +82,9 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 
 | Clase | Responsabilidad | Requisitos |
 |---|---|---|
-| `OpenCvCamera` / `ReplaySource` | Cámara real / grabación para tests | REQ-01, RNF-13 |
+| `OpenCvCamera` | Cámara real. En los tests, una falsa. Si no abre, distingue el bloqueo de privacidad de Windows | REQ-01, RNF-13 |
 | `MediaPipeHandTracker` | Envía fotogramas a MediaPipe, convierte su respuesta en `HandObservation` y elige la mano preferente | REQ-02, REQ-14 |
-| `WindowsPointer` / `FakePointer` | Puntero real / falso para tests | REQ-03, RNF-13 |
+| `WindowsPointer` | Puntero y botones reales. En los tests, uno falso | REQ-03, RNF-13 |
 | `JsonSettingsStore` | Leer y guardar ajustes | REQ-13 |
 | `GlobalHotkey`, `TrayIcon` | Pausar y ver el estado | REQ-06 |
 
@@ -106,6 +106,10 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 Reglas:
 
 - **Sin colas propias.** Si MediaPipe va ocupado, descarta fotogramas él mismo. Una cola convertiría la lentitud en retardo creciente.
+- **Vigilante:** un cuarto hilo comprueba cada 50 ms que llegan imágenes nuevas (500 ms) y que el modelo contesta (1,5 s). Hace falta porque `read()` puede no volver nunca si la cámara desaparece.
+- **Una imagen idéntica a la anterior no cuenta como nueva:** una cámara de verdad siempre tiene ruido. Para dar la cámara por recuperada hacen falta 10 seguidas, porque Iriun puede mostrar un cartel fijo.
+- **Al recuperarse queda en pausa.** Nunca vuelve a controlar solo. Durante el segundo siguiente a pararse solo, F8 no activa: quien la pulsa entonces quería pausar.
+- **Soltar un botón se confirma.** Con una ventana de administrador delante, Windows ignora la orden y no lo dice: el vigilante la repite hasta verlo suelto con una ventana normal delante.
 - **La pausa es un `threading.Event`** que se consulta justo antes de mover el puntero; como mucho se cuela un movimiento. Si otra aplicación ya usa la tecla y no se puede registrar, el control no se activa y se pide elegir otra.
 - **El GIL** (Python solo ejecuta código Python en un hilo a la vez) no debería estorbar: la cámara, el modelo y Windows trabajan en código nativo, fuera de él. Se comprueba en F0 y F2.
 

@@ -2,9 +2,9 @@
 
 ## Contexto del Proyecto (Context Snapshot)
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
-* **Estado actual**: F0 en curso. Solo hay scripts de medición en `lab/`.
+* **Estado actual**: F1 hecha y F2 a medias: cámara, modelo, puntero y bucle funcionan; faltan ventana, calibración y ajustes.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: que Dario pruebe los clics con `lab/puntero.py`; después F2, empezando por cámara, modelo y puntero reales (F2.1 a F2.4).
+* **Próximo paso**: que Dario elija PySide6 o Tkinter para la ventana (F2.5).
 
 ## Checklist de Tareas
 
@@ -15,7 +15,7 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 - [x] **Arquitectura, clases y diagramas** — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 - [x] **Aprobación de Dario** — 2026-12-26
 - [ ] **F0 · Medir y mover el puntero** — REQ-01 a REQ-04, REQ-06, REQ-08, REQ-12, RNF-01 a RNF-06
-- [ ] **F1 · Dominio** — REQ-03 a REQ-09, REQ-12
+- [x] **F1 · Dominio** — REQ-03 a REQ-09, REQ-12
 - [ ] **F2 · Aplicación** — REQ-01 a REQ-03, REQ-06, REQ-07, REQ-09, REQ-10, REQ-13, REQ-14
 - [ ] **F3 · Afinar, evaluar y cerrar** — REQ-11, RNF-01 a RNF-07, RNF-12, RNF-14
 - [ ] **v0.2 · Clics y gestos personalizables** — REQ-15, REQ-18
@@ -35,4 +35,4 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 > **Última actualización:** 2026-12-26
 > **Punto exacto:** puntero mínimo (`lab/puntero.py`) probado por Dario: funciona. Temblor afinado con sus datos (beta 15, holgura 8 px), aceptado por Dario. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
 > **Pendiente:** resto de F0.1 (espejo, congelación, mano), F0.4 y la puntería de F0.6.
-> **Próximo paso:** F2: `lab/puntero.py` y `lab/entrada_windows.py` ya ensayan casi toda la infraestructura. Decidir con Dario si RNF-01 separa deriva y temblor.
+> **Próximo paso:** F2.5, la ventana. Con cámara falta comprobar REQ-01 (cerrar Iriun a mitad), REQ-12 (teclear 60 s) y qué mano dice el modelo. Listar cámaras por nombre queda para Ajustes. Decidir con Dario si RNF-01 separa deriva y temblor.

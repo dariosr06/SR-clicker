@@ -134,6 +134,17 @@ Dario probó los clics: el doble era imposible y algunos no salían. No hay regi
 - Ningún clic moviendo la mano. Los de más salen todos de la fase 11, donde subió primero el pulgar.
 - **No es una validación:** es la misma grabación, acelerada; un toque rápido de verdad puede no levantar tanto el dedo. `lab/puntero.py` guarda ahora `clics.csv` (solo números) para verlo en uso real.
 
+## Uso real y bucle nuevo (2026-12-26)
+
+| Medida | Sesión de Dario con el programa de prueba | Bucle nuevo, cámara simulada |
+|---|---|---|
+| Latencia propia, mediana / P95 (límite 33 ms) | 23,7 / **45,7 ms** | 16,5 / 21,1 ms (n=31) |
+| Memoria | — | 164 MB |
+| CPU total | — | 8 % |
+
+- En la sesión, 13 dobles clics con 0,23 a 0,45 s entre toques.
+- Las dos columnas **no son comparables**: la cámara simulada no gasta lo que Iriun, y la sesión convivía con otros programas. Hay que repetir con la cámara.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

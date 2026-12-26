@@ -5,20 +5,23 @@ hide empty members
 class ControlLoop
 package "application.ports" {
   interface FrameSource {
-    list(): Result[list[CameraInfo]]
-    open(id, format): Result
+    open(): Result
     next_frame(): Result[Frame]
+    close()
   }
   interface HandTracker {
-    start(on_result)
+    start(on_hand): Result
     submit(f: Frame): Result
     stop()
   }
   interface PointerDevice {
     screen_size(): Result[ScreenSize]
     position(): Result[ScreenPx]
-    any_button_down(): Result[bool]
+    any_button_down(): bool
     move_to(p: ScreenPx): Result
+    button(a: ButtonAction): Result
+    release_all()
+    confirm_releases()
   }
   interface SettingsStore {
     load(): Result[Settings]
@@ -27,16 +30,14 @@ package "application.ports" {
 }
 package infrastructure {
   class OpenCvCamera
-  class ReplaySource
   class MediaPipeHandTracker {
     preferred: Handedness
   }
-  class FakeHandTracker
   class WindowsPointer
-  class FakePointer
   class JsonSettingsStore
   class GlobalHotkey {
-    register(keys): Result
+    start(): Result
+    stop()
   }
   class TrayIcon
 }
@@ -47,11 +48,8 @@ ControlLoop o-- PointerDevice
 GlobalHotkey --> ControlLoop : set_active
 TrayIcon --> ControlLoop : set_active
 FrameSource <|.. OpenCvCamera
-FrameSource <|.. ReplaySource
 HandTracker <|.. MediaPipeHandTracker
-HandTracker <|.. FakeHandTracker
 PointerDevice <|.. WindowsPointer
-PointerDevice <|.. FakePointer
 SettingsStore <|.. JsonSettingsStore
 MediaPipeHandTracker *-- MP
 @enduml

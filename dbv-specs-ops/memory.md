@@ -19,6 +19,8 @@
 - **2026-12-26 - Usar lo que existe:** criterio de Dario. Antes de programar una pieza, buscar si MediaPipe, OpenCV o la librería de los autores ya la trae.
 - **2026-12-26 - Clics con pulgar (izquierdo) y meñique (derecho), personalizables:** decisión de Dario para v0.2. Por eso la pose de señalar no mira esos dos dedos.
 - **2026-12-26 - Retardo de la cámara aceptado:** decisión de Dario, riesgo asumido. Iriun por Wi-Fi tarda 220 ms y no hay otra cámara. Se sigue construyendo; RNF-02 a RNF-04 quedan sin evaluar hasta tener una mejor. No se cambian los umbrales.
+- **2026-12-26 - F2.1 a F2.4 en `src/`:** cámara, modelo, puntero, tecla y bucle. `lab/puntero.py` es ya solo una ventana provisional encima; `lab/entrada_windows.py` y el ensayo del control se retiraron.
+- **2026-12-26 - Clics aprobados por Dario** en uso real: 43 pulsaciones con el pulgar, 13 como doble clic. Con el meñique solo hubo una.
 - **2026-12-26 - Doble clic lento:** con la mano se tarda más del medio segundo de Windows. El segundo toque se envía como doble clic desde el programa, sin tocar los ajustes de Windows. Para diagnosticar fallos en uso real: `data/resultados/clics.csv`.
 - **2026-12-26 - Clics adelantados al programa de prueba:** Dario quiere probarlos ya. `lab/puntero.py` usa la lógica de `src/` y pulsa botones de verdad; toda pausa, pérdida o salida los suelta. No cambia el orden del plan: después va F2.
 - **2026-12-26 - Dominio terminado (F1):** clases en `src/sr_clicker/domain`, con los umbrales medidos en F0. Dos decisiones tras la revisión: no se repite una orden si el píxel no cambia, y mientras Windows bloquea el puntero la transición se reinicia en cada fotograma para no saltar después.
@@ -53,7 +55,7 @@
 ## 🗺️ Mapa de Relaciones
 *Breve descripción de cómo interactúan los módulos actuales para ayudar a la IA a navegar el código.*
 
-- Previsto, sin construir: `ui` e `infrastructure` → `application` → `domain`. Ver `docs/ARCHITECTURE.md`.
+- `infrastructure` → `application` → `domain`; `lab/puntero.py` los une. Falta `ui`. Ver `docs/ARCHITECTURE.md`.
 
 ---
 

@@ -15,16 +15,20 @@ package application {
   class ControlLoop {
     start(): Result
     stop()
+    toggle()
     set_active(on: bool)
-    apply(s: Settings)
+    set_zone(zone, mirror)
+    set_clicks(on: bool)
     snapshot(): UiSnapshot
   }
   class UiSnapshot <<valor>> {
     state: ControlState
     hand: HandObservation | None
-    preview: Image
-    timings: StageTimings
-    notice: UserNotice | None
+    frame: Frame | None
+    notice: str
+    fps: float
+    clicks_enabled: bool
+    clicks_blocked: bool
   }
   class CalibrationSession {
     current_target(): ScreenNorm
