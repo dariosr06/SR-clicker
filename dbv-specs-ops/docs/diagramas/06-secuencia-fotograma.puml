@@ -1,0 +1,33 @@
+@startuml 06-secuencia-fotograma
+skinparam shadowing false
+participant "Hilo de captura\n(FrameSource)" as C
+participant "LatestFrame\n(1 hueco)" as L
+participant "Hilo de visión\n(ControlLoop)" as V
+participant HandTracker as H
+participant PointerController as P
+participant PointerDevice as W
+participant "Hilo de ventana" as U
+C -> L : publish(fotograma, instante)
+note right of L : si el anterior no se usó,\nse sustituye: nunca hay cola
+V -> L : take()
+alt en pausa
+  V -> U : estado e imagen, sin ejecutar el modelo
+else activo
+  V -> H : track(fotograma, mano preferente)
+  alt hay recorte del fotograma anterior
+    H -> H : solo puntos de la mano
+  else no lo hay
+    H -> H : buscar palma, después puntos
+  end
+  H --> V : mano o nada
+  V -> W : position()
+  W --> V : posición real
+  V -> P : update(mano, puntero real, instante)
+  P -> P : arbitrar, comprobar pose, mapear,\nlimitar, filtrar, suavizar la vuelta
+  P --> V : MoveTo o Hold
+  opt MoveTo y sigue sin pausa
+    V -> W : move_to(posición)
+  end
+  V -> U : estado, puntos y tiempos
+end
+@enduml

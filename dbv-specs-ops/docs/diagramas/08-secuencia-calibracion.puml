@@ -1,0 +1,34 @@
+@startuml 08-secuencia-calibracion
+skinparam shadowing false
+actor Usuario as U
+participant Ventana as V
+participant CalibrationSession as S
+participant HomographyMapper as H
+participant SettingsStore as A
+U -> V : calibrar
+V -> S : iniciar (control en pausa)
+loop cuatro esquinas
+  V -> U : muestra el objetivo
+  loop hasta 1 s estable
+    V -> S : add_sample(punto del índice)
+  end
+  alt no se estabiliza en 10 s
+    V -> U : pide repetir el punto
+  end
+end
+S -> H : from_corners(4 medianas, 4 objetivos)
+alt zona cruzada o con un lado menor del 15 %
+  H --> S : error
+  V -> U : explica la causa, conserva la anterior
+else zona válida
+  V -> U : quinto objetivo, en el centro
+  V -> S : add_sample(punto del índice)
+  S -> H : error_at(centro)
+  alt error de 60 px o menos
+    V -> A : save(calibración, cámara, formato)
+    V -> U : calibración guardada
+  else error mayor
+    V -> U : propone repetir, conserva la anterior
+  end
+end
+@enduml

@@ -1,0 +1,28 @@
+@startuml 07-estados
+!pragma layout smetana
+skinparam shadowing false
+hide empty description
+state "Pausado" as Paused
+state "Activo" as Active {
+  state "Buscando mano" as Searching
+  state "Controlando" as Tracking
+  state "Cedido al ratón" as Yielded
+  [*] --> Searching
+  Searching --> Tracking : mano válida\n3 fotogramas seguidos
+  Tracking --> Searching : más de 150 ms sin mano\no sin pose de señalar
+  Tracking --> Yielded : se mueve el ratón
+  Searching --> Yielded : se mueve el ratón
+  Yielded --> Searching : ratón quieto 1 s\ny sin botones
+}
+state "Calibrando" as Calibrating
+state "Error" as Failed
+[*] --> Paused
+Paused --> Active : tecla global\n(si está registrada)
+Active --> Paused : tecla global
+Paused --> Calibrating : calibrar
+Calibrating --> Paused : guardar, cancelar\no tecla global
+Active --> Failed : fallo de cámara o modelo,\no imagen congelada
+Paused --> Failed : fallo de cámara
+Calibrating --> Failed : fallo de cámara\no de modelo
+Failed --> Paused : recuperado
+@enduml

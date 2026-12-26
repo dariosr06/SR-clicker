@@ -1,0 +1,32 @@
+@startuml 09-fases-modelo
+skinparam shadowing false
+start
+partition "v0.1: puntero, sin entrenar" {
+  :M0. Medir el modelo ya entrenado
+  con grabaciones propias;
+  :M1. Pasarlo a ONNX y comprobar
+  que da los mismos puntos;
+}
+partition "v0.2: gestos" {
+  :M2. Reglas geométricas sobre
+  los 21 puntos;
+  if (¿Cumplen el objetivo?) then (sí)
+    :Se quedan las reglas;
+    stop
+  else (no)
+    :M3. Reunir y etiquetar datos,
+    separados por persona;
+    :M4. Entrenar un clasificador pequeño
+    y compararlo con las reglas;
+    if (¿Gana a las reglas en
+    personas no vistas?) then (sí)
+      :M5. Exportar a ONNX e integrar;
+      stop
+    else (no)
+      :Revisar datos y clases
+      o quedarse con las reglas;
+      stop
+    endif
+  endif
+}
+@enduml

@@ -1,0 +1,80 @@
+@startuml 04-clases-aplicacion
+!pragma layout smetana
+skinparam shadowing false
+hide empty members
+package ui {
+  class SrClickerApp {
+    update(ctx)
+  }
+  class PreviewView
+  class CalibrationView
+  class SettingsView
+  class TestView
+}
+package application {
+  class ControlLoop {
+    start(): Result
+    stop()
+    set_active(on: bool)
+    apply(s: Settings)
+    snapshot(): UiSnapshot
+  }
+  class LatestFrame {
+    publish(f: Frame)
+    wait_next(timeout): Option<Frame>
+  }
+  class UiSnapshot <<valor>> {
+    state: ControlState
+    hand: Option<HandObservation>
+    preview: Image
+    timings: StageTimings
+    notice: Option<UserNotice>
+  }
+  class CalibrationSession {
+    current_target(): ScreenNorm
+    add_sample(p: ImagePoint, t)
+    finish(): Result<HomographyMapper>
+  }
+  class MetricsRecorder {
+    record(t: StageTimings)
+    jitter(): JitterResult
+    export_csv(path): Result
+  }
+  class FittsTest {
+    next_target(): Circle
+    confirm(p: ScreenPx, t)
+    result(): FittsResult
+  }
+  class CalibrationProfile <<valor>> {
+    matrix: Matrix3
+    camera_id: String
+    format: CameraFormat
+  }
+  class Settings {
+    camera_id: String
+    filter: FilterSettings
+    zone: ActiveZone
+    calibration: Option<CalibrationProfile>
+    mirror: bool
+    hotkey: String
+    preferred_hand: Handedness
+    validated(): Settings
+  }
+}
+class PointerController
+SrClickerApp *-- PreviewView
+SrClickerApp *-- CalibrationView
+SrClickerApp *-- SettingsView
+SrClickerApp *-- TestView
+SrClickerApp o-- ControlLoop
+CalibrationView --> CalibrationSession
+SettingsView --> Settings
+Settings o-- CalibrationProfile
+TestView --> FittsTest
+TestView --> MetricsRecorder
+PreviewView ..> UiSnapshot
+ControlLoop *-- LatestFrame
+ControlLoop o-- MetricsRecorder
+ControlLoop *-- PointerController
+ControlLoop ..> UiSnapshot
+@enduml

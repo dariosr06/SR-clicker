@@ -1,0 +1,21 @@
+# Rust
+/target/
+# Python (experimentos y métricas)
+.venv/
+venv/
+__pycache__/
+# Datos de cámara y calibración: nunca se versionan (RNF de privacidad)
+/data/
+/capturas/
+*.mp4
+*.avi
+# Modelos descargados: se obtienen con script y se comprueban por huella
+/models/*.onnx
+/models/*.task
+# Sistema y editores
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+# Claude Code local
+.claude/settings.local.json

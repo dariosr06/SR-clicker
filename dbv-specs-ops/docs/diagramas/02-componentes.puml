@@ -1,0 +1,47 @@
+@startuml 02-componentes
+!pragma layout smetana
+skinparam shadowing false
+skinparam componentStyle rectangle
+package "ui (eframe)" {
+  [SrClickerApp] as App
+}
+package "application" {
+  [ControlLoop] as Loop
+  [CalibrationSession] as Cal
+  [MetricsRecorder] as Met
+  [FittsTest] as Fit
+}
+package "domain (sin E/S)" {
+  [PointerController] as Ctrl
+  [OneEuroFilter2D] as Filt
+  [PointerMapper] as Map
+  [PointingPose] as Pose
+  [CursorArbiter] as Arb
+  [Reacquisition] as Rea
+  [ControlStateMachine] as SM
+}
+package "infrastructure" {
+  [NokhwaCamera] as Cam
+  [OnnxHandTracker] as Trk
+  [WindowsPointer] as Win
+  [TomlSettingsStore] as Store
+  [GlobalHotkey] as Key
+}
+App --> Loop
+App --> Cal
+App --> Fit
+App --> Store
+Key --> Loop : pausa
+Loop --> Ctrl
+Loop --> Met
+Loop --> Cam : FrameSource
+Loop --> Trk : HandTracker
+Loop --> Win : PointerDevice
+Ctrl --> Filt
+Ctrl --> Map
+Ctrl --> Pose
+Ctrl --> SM
+Ctrl --> Arb
+Ctrl --> Rea
+Cal --> Map : crea
+@enduml

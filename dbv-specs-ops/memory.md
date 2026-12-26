@@ -1,0 +1,54 @@
+# 🧠 Memory & Context
+
+> **Frontera de uso (Memory vs. Tasks):**
+> - `task.md` → progreso **operativo**: checklist de tareas, Snapshot de Contexto (el paso exacto siguiente), y estado de la sesión.
+> - `memory.md` → contexto **cualitativo y temático**: conocimiento persistente, decisiones técnicas profundas, lecciones, y el área del producto en foco (no el paso específico).
+> Si hay info que sirva para los dos, prioriza: datos con fecha/paso exacto → `task.md`; razonamiento/por-qué/lecciones → `memory.md`.
+>
+> *Instrucción para la IA: Consulta este archivo al inicio de cada sesión para recuperar el hilo técnico. Actualiza las secciones correspondientes cuando el workflow lo indique (triggers en `/plan`, `/build`, `/test` y gate en `/ship`).*
+
+## 🎯 Contexto Activo
+- **Estado actual del desarrollo:** solo documentación (`/spec` y `/plan`); no hay código.
+- **Foco inmediato:** validar requisitos y preparar F0, las mediciones en Python.
+
+## 🏗️ Log de Decisiones Técnicas (ADR Ligero)
+*Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
+
+- **2026-12-26 - Control con el índice y uso en el escritorio:** decisión de Dario. Encaja con los gestos posteriores y es el caso más favorable para la cámara.
+- **2026-12-26 - Python mide, Rust es la aplicación:** decisión de Dario. El retardo está en cámara y modelo, que Rust no acelera; Rust aporta menos memoria y un ejecutable. Python da la referencia con la que comprobar la versión en Rust.
+- **2026-12-26 - Sin entrenamiento en v0.1:** el modelo de MediaPipe ya da los 21 puntos. Entrenar queda para gestos, si las reglas no bastan.
+- **2026-12-26 - Calibrar la zona, no la óptica:** solo se relacionan píxeles de imagen con pantalla.
+- **2026-12-26 - Posición absoluta:** más sencilla de aprender y de medir. Se compara con la relativa si no se alcanza RNF-03.
+- **2026-12-26 - Filtro después del mapeo:** así `beta` no depende de la resolución ni de la zona.
+
+## ⚠️ Lecciones Aprendidas / Errores Evitados
+*Notas sobre bugs específicos, configuraciones que fallaron o refactors intentados para no repetirlos.*
+
+- Con posición absoluta no se puede exigir «sin saltos» al recuperar la mano: hace falta una transición (REQ-05).
+- Un puntero bloqueado por Windows y uno movido por el ratón se parecen: hay que comparar con la posición anterior, no solo con la pedida.
+
+- El retardo de un filtro no aparece en los tiempos de cómputo: hay que sumarlo aparte al presupuesto de latencia.
+- La tecla de pausa no puede depender del hilo de la ventana.
+
+## 🚫 Rejection Memory (Caminos Descartados)
+*Enfoques probados o evaluados y descartados (una arquitectura que no superó el Architect Review, un arreglo o un refactor que hubo que revertir). La IA la lee antes de proponer un enfoque en `/plan`, `/test`, `/code-simplify` y `/maintain` para no repetirlos. Es evidencia, no una orden: si el contexto cambia, se reabre explicándolo. El número es el máximo + 1 y nunca se reutiliza; una entrada que deja de aplicar se tacha y se anota por qué. Formato: `- **REJECTED-NN** (AAAA-MM-DD) · Ámbito: <dónde aplica> — Intento: <qué se probó> → Motivo: <evidencia del fallo> → En su lugar: <alternativa>`.*
+
+- **REJECTED-01** (2026-12-26) · Ámbito: modelo — Intento: YOLO pose → Motivo: AGPL-3.0 o licencia de pago, y habría que entrenarlo → En su lugar: MediaPipe.
+- **REJECTED-02** (2026-12-26) · Ámbito: puntero — Intento: crate `enigo` → Motivo: en absoluto solo cubre el monitor principal → En su lugar: `SendInput` con `windows`.
+- **REJECTED-03** (2026-12-26) · Ámbito: cámara — Intento: `opencv-rust` → Motivo: obliga a instalar OpenCV y LLVM → En su lugar: `nokhwa` detrás de `FrameSource`.
+
+## 🗺️ Mapa de Relaciones
+*Breve descripción de cómo interactúan los módulos actuales para ayudar a la IA a navegar el código.*
+
+- Previsto, sin construir: `ui` e `infrastructure` → `application` → `domain`. Ver `docs/ARCHITECTURE.md`.
+
+---
+
+## 🧹 Política de Mantenimiento
+
+*Aplicar en cada `/ship` de tipo Major, o cuando este fichero supere las 200 líneas activas **o ~16 KB** (Hot/Warm/Cold, ver `<context_management>` de `MASTER_PROMPT.md`):*
+
+- **Consolida** decisiones relacionadas en una sola entrada.
+- **Archiva** los ADRs antiguos y las lecciones ya internalizadas en el código: muévelos a `memory.archive.md` (créalo si no existe) y deja en este fichero una línea por ADR: `- (AAAA-MM-DD) <título>: decisión → motivo clave (detalle en memory.archive.md)`.
+- **Elimina** entradas que describan decisiones revertidas o ya obsoletas.
+- **Objetivo:** mantener `memory.md` por debajo de ~200 líneas y ~16 KB activos para que la IA pueda leerlo íntegramente en cada sesión sin pérdida de atención.

@@ -1,0 +1,119 @@
+@startuml 03-clases-dominio
+!pragma layout smetana
+skinparam shadowing false
+hide empty members
+class ImagePoint <<valor>> {
+  x: f32
+  y: f32
+}
+class ScreenNorm <<valor>> {
+  x: f32
+  y: f32
+  clamped(): ScreenNorm
+  to_px(s: ScreenSize): ScreenPx
+}
+class ScreenPx <<valor>> {
+  x: i32
+  y: i32
+}
+class HandObservation {
+  landmarks: [ImagePoint; 21]
+  handedness: Handedness
+  confidence: f32
+  captured_at: Instant
+  index_tip(): ImagePoint
+}
+enum Handedness {
+  Left
+  Right
+}
+class PointingPose {
+  thresholds: PoseThresholds
+  is_pointing(hand): bool
+}
+interface PointerMapper {
+  map(p: ImagePoint): Option<ScreenNorm>
+}
+class ZoneMapper {
+  zone: ActiveZone
+  mirror: bool
+}
+class HomographyMapper {
+  matrix: Matrix3
+  from_corners(points, targets): Result
+  error_at(p, target): f32
+}
+class ActiveZone <<valor>> {
+  center: ImagePoint
+  width: f32
+  height: f32
+}
+class OneEuroFilter2D {
+  fc_min: f32
+  beta: f32
+  d_cutoff: f32
+  filter(p, t): ScreenNorm
+  reset()
+}
+class LowPass {
+  last: Option<f32>
+  apply(x, alpha): f32
+}
+class ControlStateMachine {
+  state: ControlState
+  grace_ms: u32
+  on_event(e: ControlEvent): ControlState
+}
+enum ControlState {
+  Paused
+  Searching
+  Tracking
+  YieldedToMouse
+  Calibrating
+  Failed
+}
+class CursorArbiter {
+  last_requested: Option<ScreenPx>
+  previous: Option<ScreenPx>
+  tolerance_px: i32
+  judge(actual, now): CursorVerdict
+}
+enum CursorVerdict {
+  Ours
+  MovedByMouse
+  Blocked
+}
+class Reacquisition {
+  offset: ScreenNorm
+  started_at: Instant
+  begin(from, to, now)
+  apply(p, now): ScreenNorm
+}
+class PointerController {
+  screen: ScreenSize
+  update(hand, cursor, now): PointerCommand
+  set_mapper(m)
+}
+enum PointerCommand {
+  Hold
+  MoveTo(ScreenPx)
+}
+HandObservation *-- "21" ImagePoint
+HandObservation --> Handedness
+PointerMapper <|.. ZoneMapper
+PointerMapper <|.. HomographyMapper
+ZoneMapper *-- ActiveZone
+OneEuroFilter2D *-- "4" LowPass
+ControlStateMachine --> ControlState
+CursorArbiter --> CursorVerdict
+PointerController *-- ControlStateMachine
+PointerController *-- OneEuroFilter2D
+PointerController *-- CursorArbiter
+PointerController *-- Reacquisition
+PointerController *-- PointingPose
+PointerController o-- PointerMapper
+PointerController ..> HandObservation
+PointerController ..> PointerCommand
+PointerCommand ..> ScreenPx
+PointerMapper ..> ScreenNorm
+@enduml
