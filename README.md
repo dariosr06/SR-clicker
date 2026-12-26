@@ -2,7 +2,7 @@
 
 Mueve el puntero de Windows con el dedo índice delante de una cámara.
 
-> **Estado: en construcción.** El puntero y los clics funcionan (`src/`), con una ventana provisional (`lab/puntero.py`). Faltan la ventana definitiva, la calibración y los ajustes. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
+> **Estado: en construcción.** El puntero y los clics funcionan (`src/`), con ventana e icono en la bandeja. Faltan la calibración y los ajustes. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
 
 ## Qué hará la primera versión
 
@@ -11,7 +11,7 @@ Mueve el puntero de Windows con el dedo índice delante de una cámara.
 - Calibrar qué zona de la imagen equivale a la pantalla.
 - Medir su propia calidad: temblor, latencia y puntería.
 
-Los clics llegarán en la versión 0.2: pulgar para el izquierdo y meñique para el derecho, personalizables. Las imágenes de la cámara no se guardan ni salen del equipo.
+Los clics ya funcionan: pulgar para el izquierdo y meñique para el derecho. Poder cambiarlos llegará en la versión 0.2. Las imágenes de la cámara no se guardan ni salen del equipo.
 
 ## Documentación
 
@@ -22,9 +22,22 @@ Los clics llegarán en la versión 0.2: pulgar para el izquierdo y meñique para
 | [Arquitectura](dbv-specs-ops/docs/ARCHITECTURE.md) | Clases, diagramas y fases del modelo |
 | [Plan](dbv-specs-ops/implementation_plan.md) | Fases y condiciones para avanzar |
 
-## Tecnología prevista
+## Abrirlo
 
-Python, MediaPipe y OpenCV.
+Con Python 3.12 en Windows, desde la carpeta del proyecto:
+
+```powershell
+py -3.12 -m venv .venv
+.venv\Scripts\pip install mediapipe==1.5.0 OneEuroFilter==0.2.1 PySide6-Essentials==6.12.1
+.venv\Scripts\python models\descargar.py
+.venv\Scripts\pythonw abrir.pyw
+```
+
+F8 activa y pausa. Levantar el pulgar es el clic izquierdo; el meñique, el derecho.
+
+## Tecnología
+
+Python, MediaPipe, OpenCV y PySide6 (LGPL).
 
 ## Licencia
 

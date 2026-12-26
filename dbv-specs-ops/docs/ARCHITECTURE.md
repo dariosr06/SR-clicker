@@ -18,7 +18,7 @@ Criterio: usar lo que ya existe antes de programarlo.
 | Cámara y homografía | OpenCV | Lo instala `mediapipe` |
 | Suavizado | `OneEuroFilter` | Librería de los autores del filtro |
 | Puntero y tecla global | `SendInput` y `RegisterHotKey`, con `ctypes` | Sin instalar nada; la tecla no espía el teclado |
-| Ventana y bandeja | `PySide6-Essentials`, **propuesta** | Vídeo, bandeja y pantalla completa. Si F0 muestra que falta memoria, Tkinter |
+| Ventana y bandeja | `PySide6-Essentials` | Vídeo, bandeja y pantalla completa. Elegida por Dario el 2026-12-26; añade unos 57 MB |
 | Ajustes | JSON validado con `pydantic` | Un fichero dañado no impide arrancar |
 | Tests | `pytest` | — |
 
@@ -76,7 +76,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `FittsTest` | Prueba de puntería | REQ-11, RNF-03, RNF-04 |
 | `Settings` | Ajustes, siempre validados al cargar | REQ-13 |
 | `CalibrationProfile` | Calibración unida a su cámara y resolución | REQ-09 |
-| `SrClickerApp` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
+| `SrClickerApp`, `MainWindow`, `PreviewView`, `Tray` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
 
 ### Infraestructura · [diagrama](diagramas/05-clases-infraestructura.svg)
 
@@ -86,7 +86,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `MediaPipeHandTracker` | Envía fotogramas a MediaPipe, convierte su respuesta en `HandObservation` y elige la mano preferente | REQ-02, REQ-14 |
 | `WindowsPointer` | Puntero y botones reales. En los tests, uno falso | REQ-03, RNF-13 |
 | `JsonSettingsStore` | Leer y guardar ajustes | REQ-13 |
-| `GlobalHotkey`, `TrayIcon` | Pausar y ver el estado | REQ-06 |
+| `GlobalHotkey` | Pausar desde cualquier programa | REQ-06 |
 
 ## 🔄 Comportamiento
 
@@ -100,7 +100,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 
 - **Captura:** lee la cámara y entrega cada fotograma a MediaPipe con `detect_async`. En pausa no lo entrega, así que el modelo no trabaja.
 - **MediaPipe:** responde en su propio hilo. Ahí se calcula y se mueve el puntero.
-- **Ventana:** el hilo principal.
+- **Ventana:** el hilo principal. Solo pregunta al bucle cómo va (`snapshot`, 30 veces por segundo; 4 si está oculta). F8 no pasa por ella.
 - **Tecla global:** un hilo con su bucle de mensajes de Windows, para que la pausa funcione aunque la ventana se bloquee.
 
 Reglas:

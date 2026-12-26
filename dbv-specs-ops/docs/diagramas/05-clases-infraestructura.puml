@@ -39,14 +39,12 @@ package infrastructure {
     start(): Result
     stop()
   }
-  class TrayIcon
 }
 class "HandLandmarker" as MP <<mediapipe>>
 ControlLoop o-- FrameSource
 ControlLoop o-- HandTracker
 ControlLoop o-- PointerDevice
 GlobalHotkey --> ControlLoop : set_active
-TrayIcon --> ControlLoop : set_active
 FrameSource <|.. OpenCvCamera
 HandTracker <|.. MediaPipeHandTracker
 PointerDevice <|.. WindowsPointer

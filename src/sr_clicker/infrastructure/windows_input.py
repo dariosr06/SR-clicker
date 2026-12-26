@@ -35,7 +35,10 @@ REFUSED = (
     "permisos. Vuelve a activar cuando se cierre."
 )
 NO_SCREEN = "Windows no dice qué tamaño tiene la pantalla."
-HOTKEY_TAKEN = "Otro programa usa la tecla de pausa. Sin ella no se puede activar el control."
+HOTKEY_TAKEN = (
+    "La tecla de pausa (F8) está ocupada y sin ella no se puede activar el control. Cierra el "
+    "programa que la usa, o SR Clicker si ya estaba abierto, y vuelve a abrir este."
+)
 
 
 class _MouseInput(ctypes.Structure):

@@ -12,7 +12,7 @@
 - **Author / Company:** Dario
 - **License:** MIT
 - **Languages:** Python. Documentación en español
-- **Technologies / Stack:** Python 3.12, mediapipe, OpenCV, OneEuroFilter, pydantic, PySide6-Essentials (propuesta), SendInput y RegisterHotKey con ctypes; pytest
+- **Technologies / Stack:** Python 3.12, mediapipe, OpenCV, OneEuroFilter, pydantic, PySide6-Essentials, SendInput y RegisterHotKey con ctypes; pytest
 - **Agent Readiness (Web):** Not Applicable
 - **Desktop AI Assistant (Local/Cloud/ACP):** No
 - **Nivel de comprobaciones:** Mínimo

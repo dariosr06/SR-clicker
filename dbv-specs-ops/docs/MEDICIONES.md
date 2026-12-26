@@ -145,6 +145,14 @@ Dario probó los clics: el doble era imposible y algunos no salían. No hay regi
 - En la sesión, 13 dobles clics con 0,23 a 0,45 s entre toques.
 - Las dos columnas **no son comparables**: la cámara simulada no gasta lo que Iriun, y la sesión convivía con otros programas. Hay que repetir con la cámara.
 
+## Con la ventana (F2.5, 2026-12-26)
+
+Aplicación completa con el modelo real, cámara simulada a 27 fps y ratón falso, en dos ejecuciones:
+
+- Memoria: **221 MB** (objetivo 300). CPU total: 9 y 11 % con la ventana a la vista, 8 % oculta.
+- Latencia propia: P95 de 19,1 y 22,0 ms (n=46 y 44), con un límite de 33.
+- Arranque: unos 3 s, la mitad en cargar MediaPipe.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

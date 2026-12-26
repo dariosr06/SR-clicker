@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import statistics
 import threading
 import time
 from collections import deque
@@ -62,6 +63,7 @@ class UiSnapshot:
     hand: HandObservation | None
     notice: str
     fps: float
+    own_ms: float
     clicks_enabled: bool
     clicks_blocked: bool
 
@@ -170,6 +172,7 @@ class ControlLoop:
             self._hand if controlling else None,
             BLOCKED if blocked else self._notice,
             self._fps,
+            statistics.median(list(self.own_ms)[-30:] or [0.0]),
             gestures is not None,
             controlling and gestures is not None and gestures.blocked,
         )

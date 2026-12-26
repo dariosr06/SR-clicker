@@ -1,6 +1,6 @@
 # 🎨 Diseño: ventana de SR Clicker
 
-> **Estado:** Borrador para v0.1. Es una herramienta: la ventana informa y no distrae.
+> **Estado:** Vista principal hecha (2026-12-26). Es una herramienta: la ventana informa y no distrae.
 
 ```yaml
 name: "SR Clicker"
@@ -13,6 +13,7 @@ colors:            # tema oscuro único en v0.1
   success:    "#5BD68A"   # Controlando
   warning:    "#F2C14E"   # Pausado y Cedido al ratón
   error:      "#FF8A80"   # Error
+  outline:    "#7C8791"   # bordes de controles, 3:1 sobre los dos fondos
 typography:
   family: "Segoe UI"
   body: 14px
@@ -44,5 +45,8 @@ spacing: [4, 8, 16, 24]
 
 - El estado se reconoce por el texto y no solo por el color.
 - Todo se maneja con teclado, con el foco visible.
+- La X cierra del todo: la cámara no se queda encendida sin que se note. Para dejarlo de fondo está «Ocultar en la bandeja», que lo avisa.
+- La zona se cambia arrastrando, con las flechas y con deslizadores (WCAG 2.5.7).
+- El icono de la bandeja cambia de dibujo con el estado, no solo de color.
 - Escape cancela la calibración.
 - Sin parpadeos, salvo la prueba de latencia: avisa antes, se puede cancelar y cambia menos de una vez por segundo.

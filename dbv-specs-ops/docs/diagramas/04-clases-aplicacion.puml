@@ -4,7 +4,14 @@ skinparam shadowing false
 hide empty members
 package ui {
   class SrClickerApp {
-    run()
+    start(): Result
+    quit()
+  }
+  class MainWindow {
+    refresh()
+  }
+  class Tray {
+    show_snapshot(s, window_seen)
   }
   class PreviewView
   class CalibrationView
@@ -63,7 +70,11 @@ package application {
   }
 }
 class PointerController
-SrClickerApp *-- PreviewView
+SrClickerApp *-- MainWindow
+SrClickerApp *-- Tray
+MainWindow *-- PreviewView
+MainWindow --> ControlLoop
+Tray ..> UiSnapshot
 SrClickerApp *-- CalibrationView
 SrClickerApp *-- SettingsView
 SrClickerApp *-- TestView
