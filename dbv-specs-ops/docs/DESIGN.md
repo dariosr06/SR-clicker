@@ -26,7 +26,7 @@ spacing: [4, 8, 16, 24]
 |---|---|---|
 | **Principal** | Imagen en espejo con los 21 puntos y la zona; estado en grande; botón Activar/Pausar con su tecla; fps y latencia propia | REQ-06, REQ-10 |
 | **Calibración** | Pantalla completa, un objetivo cada vez, progreso «2 de 4» y cómo cancelar | REQ-09 |
-| **Ajustes** | Cámara, mano preferente, tamaño de zona, suavizado (dos controles) y tecla | REQ-13, REQ-14 |
+| **Ajustes** | Cámara, mano preferente, tamaño y posición de la zona, suavizado (dos controles) y tecla | REQ-13, REQ-14 |
 | **Pruebas** | Temblor, latencia y puntería, con resultado y objetivo | REQ-11 |
 
 ## Textos de estado

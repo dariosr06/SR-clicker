@@ -20,6 +20,7 @@ sys.path.insert(0, str(RAIZ / "lab"))
 
 from puntero_calculo import (  # noqa: E402
     Arbitro,
+    Arrastre,
     Control,
     Estado,
     Pose,
@@ -68,6 +69,34 @@ def test_zona_llega_a_las_cuatro_esquinas_con_espejo() -> None:
     assert a_pixeles(z.a_pantalla((0.75, 0.25)), PANTALLA) == (0, 0)
     assert a_pixeles(z.a_pantalla((0.25, 0.75)), PANTALLA) == (1919, 1079)
     assert z.a_pantalla((0.0, 1.0)) == (1.0, 1.0)  # fuera de la zona se queda en el borde
+
+
+def test_arrastrar_la_zona_sigue_al_raton_aunque_haya_espejo() -> None:
+    """@spec REQ-08"""
+    for espejo in (True, False):
+        z, a = Zona(espejo=espejo), Arrastre()
+        antes = z.a_vista(z.centro)
+        a.pulsar(z, (0.6, 0.5))
+        z = a.mover(z, (0.7, 0.4))
+        despues = z.a_vista(z.centro)
+        assert despues == pytest.approx((antes[0] + 0.1, antes[1] - 0.1))
+        a.soltar()
+        assert a.mover(z, (0.1, 0.1)) == z  # sin botón no se mueve
+
+
+def test_agarrar_fuera_del_rectangulo_no_lo_mueve() -> None:
+    z, a = Zona(), Arrastre()
+    a.pulsar(z, (0.05, 0.05))
+    assert a.mover(z, (0.5, 0.5)) == z
+
+
+def test_la_zona_nunca_sale_de_la_imagen_y_sigue_llegando_a_las_esquinas() -> None:
+    """@spec REQ-03, REQ-08"""
+    z = Zona().ajustada(centro=(5.0, -3.0))
+    assert z.centro == (0.75, 0.25)
+    assert z.a_pantalla((1.0, 0.0)) == (0.0, 0.0)
+    grande = z.ajustada(lado=2.0)
+    assert (grande.ancho, grande.centro) == (0.9, pytest.approx((0.55, 0.45)))
 
 
 def test_pose_ignora_pulgar_y_menique_y_no_parpadea() -> None:

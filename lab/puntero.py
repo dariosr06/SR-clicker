@@ -7,8 +7,8 @@
 """F0.5: mueve el puntero de Windows con el dedo índice.
 
 Empieza en pausa. F8 activa y pausa desde cualquier programa; mover el ratón también lo frena.
-Con la ventana delante: T mide el temblor 5 s, E cambia el espejo, + y - cambian la zona,
-Escape sale. No guarda imágenes.
+Con la ventana delante: arrastra el rectángulo o usa las flechas para moverlo, + y - cambian
+su tamaño, T mide el temblor 5 s, E cambia el espejo y Escape o la X salen. No guarda imágenes.
 
 @spec REQ-03, REQ-04, REQ-06, REQ-07, REQ-08, REQ-12, RNF-05, RNF-08, RNF-09
 """
@@ -29,10 +29,13 @@ import numpy as np
 
 import entrada_windows as win
 from medir_camara import BACKENDS
-from puntero_calculo import Control, Estado, a_pixeles, temblor
+from puntero_calculo import Arrastre, Control, Estado, a_pixeles, temblor
 
 VENTANA = "SR Clicker - prueba"
 VISTA = (640, 360)
+PASO = 0.02
+# Códigos de cv2.waitKeyEx en Windows: izquierda, arriba, derecha y abajo, según se ve.
+FLECHAS = {2424832: (-PASO, 0.0), 2490368: (0.0, -PASO), 2555904: (PASO, 0.0), 2621440: (0.0, PASO)}
 COLORES = {
     Estado.PAUSADO: (78, 193, 242),
     Estado.BUSCANDO: (239, 236, 232),
@@ -92,7 +95,8 @@ def dibujar(imagen: np.ndarray, p: Puntero, fps: float, aviso: str) -> np.ndarra
     color = COLORES[estado]
 
     def pixel(x: float, y: float) -> tuple[int, int]:
-        return int((1 - x if zona.espejo else x) * VISTA[0]), int(y * VISTA[1])
+        vx, vy = zona.a_vista((x, y))
+        return int(vx * VISTA[0]), int(vy * VISTA[1])
 
     a = pixel(zona.centro[0] - zona.ancho / 2, zona.centro[1] - zona.alto / 2)
     b = pixel(zona.centro[0] + zona.ancho / 2, zona.centro[1] + zona.alto / 2)
@@ -101,7 +105,7 @@ def dibujar(imagen: np.ndarray, p: Puntero, fps: float, aviso: str) -> np.ndarra
         cv2.circle(vista, pixel(*punto), 7 if i == 8 else 2, (255, 194, 76), -1 if i != 8 else 2)
     cv2.rectangle(vista, (0, 0), (VISTA[0], 28), (26, 23, 20), -1)
     cv2.putText(vista, estado.value, (8, 20), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 1, cv2.LINE_AA)
-    pie = aviso or f"{fps:.0f} fps | zona {zona.ancho:.0%} | T temblor  E espejo  +/- zona  Esc salir"
+    pie = aviso or f"{fps:.0f} fps | zona {zona.ancho:.0%} | arrastra o flechas  +/- tamano  T temblor  E espejo  Esc"
     cv2.rectangle(vista, (0, VISTA[1] - 24), VISTA, (26, 23, 20), -1)
     cv2.putText(vista, pie, (8, VISTA[1] - 7), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (239, 236, 232), 1, cv2.LINE_AA)
     return vista
@@ -118,15 +122,33 @@ def informe_temblor(medida: list[tuple[float, float, int, int]]) -> str:
     return texto
 
 
+def conectar_raton(p: Puntero) -> None:
+    """Arrastrar el rectángulo en la vista previa lo cambia de sitio. @spec REQ-08"""
+    arrastre = Arrastre()
+
+    def al_usar(evento: int, x: int, y: int, _marcas: int, _dato: object) -> None:
+        vista = (x / VISTA[0], y / VISTA[1])
+        if evento == cv2.EVENT_LBUTTONDOWN:
+            arrastre.pulsar(p.control.zona, vista)
+        elif evento == cv2.EVENT_MOUSEMOVE:
+            p.control.zona = arrastre.mover(p.control.zona, vista)
+        elif evento == cv2.EVENT_LBUTTONUP:
+            arrastre.soltar()
+
+    cv2.setMouseCallback(VENTANA, al_usar)
+
+
 def bucle(camara: cv2.VideoCapture, modelo, mp, p: Puntero) -> None:
     """Captura y ventana. En pausa no se envía nada al modelo. @spec RNF-06"""
     cv2.namedWindow(VENTANA, cv2.WINDOW_AUTOSIZE)
     cv2.setWindowProperty(VENTANA, cv2.WND_PROP_TOPMOST, 1)
+    conectar_raton(p)
+    cerrada = False
     inicio, ultimo_ts, fps, previo = time.perf_counter(), -1, 0.0, time.perf_counter()
     aviso, fin_medida, tecla = "", 0.0, -1
     vista_previa: np.ndarray | None = None
     repetido_desde = time.perf_counter()
-    while tecla != 27:
+    while tecla != 27 and not cerrada:
         bien, imagen = camara.read()
         ahora = time.perf_counter()
         muestra = imagen[::16, ::16] if bien else None
@@ -151,17 +173,21 @@ def bucle(camara: cv2.VideoCapture, modelo, mp, p: Puntero) -> None:
                     medida, p.medida = p.medida, None
                 aviso = informe_temblor(medida)
             cv2.imshow(VENTANA, dibujar(imagen, p, fps, aviso))
-        tecla = cv2.waitKey(1) & 0xFF
+        tecla = cv2.waitKeyEx(1)
+        cerrada = bien and cv2.getWindowProperty(VENTANA, cv2.WND_PROP_VISIBLE) < 1
         zona = p.control.zona
         if tecla == ord("t"):
             p.medida, fin_medida = [], ahora + 5
             aviso = "Midiendo 5 s: senala y deja el dedo quieto"
         elif tecla == ord("e"):
             p.control.zona = dataclasses.replace(zona, espejo=not zona.espejo)
+        elif tecla in FLECHAS:
+            vx, vy = zona.a_vista(zona.centro)
+            dx, dy = FLECHAS[tecla]
+            p.control.zona = zona.ajustada(centro=zona.a_vista((vx + dx, vy + dy)))
         elif tecla in (ord("+"), ord("-")):
             paso = 0.05 if tecla == ord("+") else -0.05
-            lado = min(0.9, max(0.2, zona.ancho + paso))
-            p.control.zona = dataclasses.replace(zona, ancho=lado, alto=lado)
+            p.control.zona = zona.ajustada(lado=zona.ancho + paso)
 
 
 def main() -> int:

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from OneEuroFilter import OneEuroFilter
@@ -73,6 +73,45 @@ class Zona:
         y = (p[1] - self.centro[1]) / self.alto + 0.5
         x = 1 - x if self.espejo else x
         return min(1.0, max(0.0, x)), min(1.0, max(0.0, y))
+
+    def ajustada(self, centro: Punto | None = None, lado: float | None = None) -> Zona:
+        """Otra posición o tamaño, siempre entera dentro de la imagen."""
+        ancho = alto = min(0.9, max(0.2, lado)) if lado is not None else None
+        ancho, alto = ancho or self.ancho, alto or self.alto
+        cx, cy = centro or self.centro
+        cx = min(1 - ancho / 2, max(ancho / 2, cx))
+        cy = min(1 - alto / 2, max(alto / 2, cy))
+        return replace(self, ancho=ancho, alto=alto, centro=(cx, cy))
+
+    def a_vista(self, p: Punto) -> Punto:
+        """De la imagen a la vista previa y al revés: solo cambia el espejo."""
+        return (1 - p[0] if self.espejo else p[0]), p[1]
+
+    def contiene(self, p: Punto) -> bool:
+        dentro_x = abs(p[0] - self.centro[0]) <= self.ancho / 2
+        return dentro_x and abs(p[1] - self.centro[1]) <= self.alto / 2
+
+
+@dataclass(slots=True)
+class Arrastre:
+    """Mueve la zona con el ratón sobre la vista previa. @spec REQ-08"""
+
+    _agarre: Punto | None = None
+
+    def pulsar(self, zona: Zona, vista: Punto) -> None:
+        p = zona.a_vista(vista)
+        if zona.contiene(p):
+            self._agarre = (p[0] - zona.centro[0], p[1] - zona.centro[1])
+
+    def mover(self, zona: Zona, vista: Punto) -> Zona:
+        p = zona.a_vista(vista)
+        nueva = zona
+        if self._agarre is not None:
+            nueva = zona.ajustada(centro=(p[0] - self._agarre[0], p[1] - self._agarre[1]))
+        return nueva
+
+    def soltar(self) -> None:
+        self._agarre = None
 
 
 def a_pixeles(p: Punto, pantalla: tuple[int, int]) -> tuple[int, int]:

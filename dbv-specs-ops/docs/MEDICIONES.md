@@ -61,7 +61,7 @@ Con 225 ms de retardo, un ratón normal pierde casi la mitad de su rendimiento y
 
 - La pose de señalar, con fotos oficiales de MediaPipe: solo «índice arriba» da positivo. Pulgar arriba, puño, victoria y mano abierta, no. El índice queda a 157° y los dedos recogidos, a unos 50°.
 - Ensayo con el modelo real y un ratón falso: la mano mueve el puntero en el sentido correcto y la pausa lo detiene.
-- **Sin comprobar:** tu mano, tu luz y el puntero real en movimiento.
+- **Prueba de Dario con su mano (2026-12-26):** funciona «bastante bien», con un temblor leve. Es su impresión: aún no hay cifras de temblor ni de latencia propia. Pidió poder mover la zona además de cambiar su tamaño; añadido.
 
 ## Repetir las medidas
 

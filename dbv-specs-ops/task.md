@@ -4,7 +4,7 @@
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
 * **Estado actual**: F0 en curso. Solo hay scripts de medición en `lab/`.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: que Dario pruebe `lab/puntero.py` con la cámara.
+* **Próximo paso**: medir temblor con la tecla T y afinar el filtro; después F0.7, pulgar y meñique.
 
 ## Checklist de Tareas
 
@@ -33,6 +33,6 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 ## 🔄 Context Snapshot / Snapshot de Contexto
 
 > **Última actualización:** 2026-12-26
-> **Punto exacto:** puntero mínimo escrito (`lab/puntero.py`), probado sin cámara. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
-> **Pendiente:** prueba real de F0.5, resto de F0.1 (espejo, congelación, mano) y F0.4, F0.6 y F0.7.
-> **Próximo paso:** leer `data/resultados/puntero.csv` y `temblor.csv` tras la prueba de Dario.
+> **Punto exacto:** puntero mínimo (`lab/puntero.py`) probado por Dario: funciona, con temblor leve. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
+> **Pendiente:** resto de F0.1 (espejo, congelación, mano) y F0.4, F0.6 y F0.7.
+> **Próximo paso:** con `temblor.csv` de Dario, elegir `corte_minimo` y `beta` simulando sobre los datos crudos.
