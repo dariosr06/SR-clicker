@@ -2,7 +2,7 @@
 
 Mueve el puntero de Windows con el dedo índice delante de una cámara.
 
-> **Estado: en diseño.** Todavía no hay código. Está hecha la investigación, los requisitos y la arquitectura.
+> **Estado: midiendo.** Todavía no hay aplicación. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
 
 ## Qué hará la primera versión
 

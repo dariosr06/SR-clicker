@@ -2,9 +2,9 @@
 
 ## Contexto del Proyecto (Context Snapshot)
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
-* **Estado actual**: `/spec` y `/plan` redactados, pendientes de la aprobación de Dario. No hay código.
+* **Estado actual**: F0 en curso. Solo hay scripts de medición en `lab/`.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: aprobar o corregir la especificación y el plan; después, F0.1.
+* **Próximo paso**: medir el retardo por USB con DirectShow. Si pasa de 55 ms, probar otra cámara.
 
 ## Checklist de Tareas
 
@@ -13,7 +13,7 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 - [x] **Investigación** — [docs/INVESTIGACION.md](docs/INVESTIGACION.md)
 - [x] **Especificación** — [docs/SPECIFICATIONS.md](docs/SPECIFICATIONS.md)
 - [x] **Arquitectura, clases y diagramas** — [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
-- [ ] **Aprobación de Dario**
+- [x] **Aprobación de Dario** — 2026-12-26
 - [ ] **F0 · Medir y mover el puntero** — REQ-01 a REQ-04, REQ-06, REQ-08, REQ-12, RNF-01 a RNF-06
 - [ ] **F1 · Dominio** — REQ-03 a REQ-09, REQ-12
 - [ ] **F2 · Aplicación** — REQ-01 a REQ-03, REQ-06, REQ-07, REQ-09, REQ-10, REQ-13, REQ-14
@@ -33,6 +33,6 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 ## 🔄 Context Snapshot / Snapshot de Contexto
 
 > **Última actualización:** 2026-12-26
-> **Punto exacto:** documentación completa, sin aprobar.
-> **Pendiente:** visto bueno de Dario a los requisitos y al plan.
-> **Próximo paso:** F0.1, comprobar qué entrega la cámara Iriun.
+> **Punto exacto:** modelo y memoria cumplen; la cámara por Wi-Fi tarda 220 ms y no cumple.
+> **Pendiente:** retardo por USB, resto de F0.1 y F0.4 a F0.7.
+> **Próximo paso:** `lab/medir_retardo.py --backend dshow --etiqueta usb`, avisando antes a Dario.

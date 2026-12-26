@@ -8,7 +8,7 @@
 > *Instrucción para la IA: Consulta este archivo al inicio de cada sesión para recuperar el hilo técnico. Actualiza las secciones correspondientes cuando el workflow lo indique (triggers en `/plan`, `/build`, `/test` y gate en `/ship`).*
 
 ## 🎯 Contexto Activo
-- **Estado actual del desarrollo:** solo documentación (`/spec` y `/plan`); no hay código.
+- **Estado actual del desarrollo:** F0 en curso: mediciones en `lab/`, sin aplicación.
 - **Foco inmediato:** validar requisitos y preparar F0: medir y mover el puntero.
 
 ## 🏗️ Log de Decisiones Técnicas (ADR Ligero)
@@ -31,6 +31,8 @@
 - Un puntero bloqueado por Windows y uno movido por el ratón se parecen: hay que comparar con la posición anterior, no solo con la pedida.
 
 - El retardo de un filtro no aparece en los tiempos de cómputo: hay que sumarlo aparte al presupuesto de latencia.
+- OpenBLAS (NumPy) reserva memoria por núcleo al importarse: fijar `OPENBLAS_NUM_THREADS=1` antes de `import numpy` ahorra unos 350 MB.
+- Al medir con cámara, elegir las zonas de la imagen por su parecido con la señal conocida, no por cuánto cambian: si no, una persona moviéndose falsea el resultado.
 - La tecla de pausa no puede depender del hilo de la ventana.
 
 ## 🚫 Rejection Memory (Caminos Descartados)

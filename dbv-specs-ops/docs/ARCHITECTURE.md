@@ -1,7 +1,7 @@
 # 🏗 Arquitectura técnica: SR Clicker
 
 > **Fase:** `/plan` (planificación técnica)
-> **Estado:** Borrador, pendiente de la aprobación de Dario
+> **Estado:** Aprobado por Dario el 2026-12-26
 > **Última revisión:** 2026-12-26
 > Razones y fuentes en [INVESTIGACION.md](INVESTIGACION.md). Los diagramas (`.puml`) y sus imágenes (`.svg`) están en [diagramas/](diagramas/).
 
@@ -130,14 +130,14 @@ La aplicación no abre conexiones de red. El modelo se descarga al preparar el p
 
 | Tramo | Objetivo | Estado |
 |---|---|---|
-| Cámara, móvil, transmisión y pantalla | ≤ 55 ms | Sin medir: riesgo principal |
+| Cámara, móvil, transmisión y pantalla | ≤ 55 ms | **220 ms por Wi-Fi: no se cumple.** USB sin medir |
 | Decodificar y convertir | ≤ 5 ms | Sin medir |
-| Modelo | ≤ 20 ms (y ≤ 25 ms en P95) | Sin medir en este PC |
+| Modelo | ≤ 20 ms (y ≤ 25 ms en P95) | 17,3 y 21,9 ms, con una foto en movimiento |
 | Mapeo y puntero, en cómputo | ≤ 3 ms | Sin medir |
 | Retardo del filtro en movimiento | ≤ 17 ms | Se ajusta con `beta` |
 | **Total** | **≤ 100 ms** | RNF-02 |
 
-Los valores son medianas, salvo donde se indica. El filtro no gasta tiempo de cálculo, pero **retrasa la señal**: un paso bajo de primer orden con corte `fc` retrasa unos `1/(2π·fc)`, es decir, 159 ms a 1 Hz, 32 ms a 5 Hz y 16 ms a 10 Hz. Por eso el corte tiene que subir cuando el dedo se mueve.
+Medidas en [MEDICIONES.md](MEDICIONES.md). Los valores son medianas, salvo donde se indica. El filtro no gasta tiempo de cálculo, pero **retrasa la señal**: un paso bajo de primer orden con corte `fc` retrasa unos `1/(2π·fc)`, es decir, 159 ms a 1 Hz, 32 ms a 5 Hz y 16 ms a 10 Hz. Por eso el corte tiene que subir cuando el dedo se mueve.
 
 **Cómo se mide sin otra cámara.** El móvil ya hace de webcam, así que no puede filmar la escena. En su lugar, la pantalla cambia de negro a blanco, la cámara apunta a la pantalla y se mide cuánto tarda en llegar ese cambio. A 30 fps cada medida tiene hasta 33 ms de incertidumbre, así que se repite al menos 20 veces, con esperas irregulares de más de un segundo, y se da la mediana y el P95. Eso cubre pantalla, cámara y transmisión. Sumando el tiempo propio se obtiene el total, a falta del retardo del filtro, que se mide aparte con movimientos grabados.
 
