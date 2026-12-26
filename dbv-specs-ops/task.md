@@ -4,7 +4,7 @@
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
 * **Estado actual**: F0 en curso. Solo hay scripts de medición en `lab/`.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: medir el retardo por USB con DirectShow. Si pasa de 55 ms, probar otra cámara.
+* **Próximo paso**: que Dario pruebe `lab/puntero.py` con la cámara.
 
 ## Checklist de Tareas
 
@@ -33,6 +33,6 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 ## 🔄 Context Snapshot / Snapshot de Contexto
 
 > **Última actualización:** 2026-12-26
-> **Punto exacto:** modelo y memoria cumplen; la cámara por Wi-Fi tarda 220 ms y no cumple.
-> **Pendiente:** retardo por USB, resto de F0.1 y F0.4 a F0.7.
-> **Próximo paso:** `lab/medir_retardo.py --backend dshow --etiqueta usb`, avisando antes a Dario.
+> **Punto exacto:** puntero mínimo escrito (`lab/puntero.py`), probado sin cámara. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
+> **Pendiente:** prueba real de F0.5, resto de F0.1 (espejo, congelación, mano) y F0.4, F0.6 y F0.7.
+> **Próximo paso:** leer `data/resultados/puntero.csv` y `temblor.csv` tras la prueba de Dario.

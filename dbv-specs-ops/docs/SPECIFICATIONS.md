@@ -131,7 +131,7 @@ Los umbrales de RNF-01 a RNF-07 son **propuestas**, orientadas por las fuentes d
 - [x] ¿Dónde se usa? → Sentado en el escritorio (Dario, 2026-12-26).
 - [x] ¿Qué tecnología? → v0.1 entera en Python, con lo que MediaPipe ya ofrece (Dario, 2026-12-26; sustituye a «Rust es la aplicación»).
 - [x] ¿Qué gestos harán clic? → Pulgar, izquierdo; meñique, derecho; personalizables (Dario, 2026-12-26). Llegan en v0.2.
-- [ ] ¿Cuánto retardo añade Iriun? → Por Wi-Fi, 220 ms: demasiado. Falta medir USB ([MEDICIONES.md](MEDICIONES.md)).
+- [x] ¿Cuánto retardo añade Iriun? → Por Wi-Fi, 220 ms ([MEDICIONES.md](MEDICIONES.md)). Dario lo acepta hasta tener otra cámara (2026-12-26); los umbrales no cambian.
 - [ ] ¿Se distinguen bien pulgar y meñique levantados mientras se señala? → Se resuelve en F0.7.
 - [x] ¿Posición absoluta o relativa? → Absoluta. El temblor se afina al final (Dario, 2026-12-26); solo entonces se compara con la relativa si no se llega a RNF-01 o RNF-03.
 

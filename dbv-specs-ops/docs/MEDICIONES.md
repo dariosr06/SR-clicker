@@ -12,7 +12,13 @@
 | CPU con el modelo a 30 fps | 6 % | 25 % | ✅ |
 | **Retardo de pantalla y cámara, por Wi-Fi** | **220 ms de mediana, 265 ms en P95** | **55 ms** | ❌ |
 
-**Decisión según el plan:** no se pasa a F1. Antes hay que probar USB, otra resolución u otra cámara.
+**El plan decía** no pasar a F1 y probar antes USB u otra cámara. **Decisión de Dario (2026-12-26):** seguir con esta cámara y aceptar el retardo, porque más adelante tendrá una mejor.
+
+Mientras tanto, con esta cámara:
+
+- Se juzga lo que depende de nosotros: RNF-05 (latencia propia), temblor, estabilidad y lógica.
+- **No se da por cumplido ni por fallado** RNF-02, RNF-03 ni RNF-04: la puntería saldrá peor por la cámara.
+- El ajuste del filtro es provisional. Hay que repetirlo con la cámara nueva.
 
 ## F0.1 · Qué entrega la cámara
 
@@ -50,6 +56,12 @@ Con 225 ms de retardo, un ratón normal pierde casi la mitad de su rendimiento y
 - En pasadas anteriores, con el PC más ocupado, 1280×720 llegó a 30 ms en P95. Con el equipo cargado puede no cumplirse.
 - NumPy reservaba unos 350 MB, un bloque por cada núcleo del procesador. Con `OPENBLAS_NUM_THREADS=1` el proceso baja de 548 a 194 MB.
 - Iriun ocupa aparte entre 145 y 243 MB.
+
+## F0.5 · Puntero mínimo, sin cámara todavía
+
+- La pose de señalar, con fotos oficiales de MediaPipe: solo «índice arriba» da positivo. Pulgar arriba, puño, victoria y mano abierta, no. El índice queda a 157° y los dedos recogidos, a unos 50°.
+- Ensayo con el modelo real y un ratón falso: la mano mueve el puntero en el sentido correcto y la pausa lo detiene.
+- **Sin comprobar:** tu mano, tu luz y el puntero real en movimiento.
 
 ## Repetir las medidas
 

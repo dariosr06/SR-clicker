@@ -18,6 +18,7 @@
 - **2026-12-26 - v0.1 entera en Python:** decisión de Dario, que sustituye a «Python mide, Rust es la aplicación». MediaPipe ya resuelve en Python lo que en Rust habría que reprogramar (palma, recorte y seguimiento). Se acepta más memoria, con límite en RNF-06.
 - **2026-12-26 - Usar lo que existe:** criterio de Dario. Antes de programar una pieza, buscar si MediaPipe, OpenCV o la librería de los autores ya la trae.
 - **2026-12-26 - Clics con pulgar (izquierdo) y meñique (derecho), personalizables:** decisión de Dario para v0.2. Por eso la pose de señalar no mira esos dos dedos.
+- **2026-12-26 - Retardo de la cámara aceptado:** decisión de Dario, riesgo asumido. Iriun por Wi-Fi tarda 220 ms y no hay otra cámara. Se sigue construyendo; RNF-02 a RNF-04 quedan sin evaluar hasta tener una mejor. No se cambian los umbrales.
 - **2026-12-26 - El temblor se afina al final:** decisión de Dario. F0 usa el filtro con valores iniciales y no bloquea por temblor.
 - **2026-12-26 - Sin entrenamiento en v0.1:** el modelo de MediaPipe ya da los 21 puntos. Entrenar queda para gestos, si las reglas no bastan.
 - **2026-12-26 - Calibrar la zona, no la óptica:** solo se relacionan píxeles de imagen con pantalla.

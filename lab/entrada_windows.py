@@ -1,0 +1,113 @@
+# =============================================================================
+# SR Clicker — Puntero de Windows controlado con el dedo índice ante una cámara
+# Copyright (c) 2026 Dario
+# Licensed under the GNU GPL v3.0. See LICENSE for details.
+# Built with dbv-specs-ops · https://github.com/davidbuenov/dbv-specs-ops
+# =============================================================================
+"""Puntero y tecla global de Windows, con ctypes y sin permisos especiales. @spec RNF-10"""
+
+from __future__ import annotations
+
+import ctypes
+import threading
+from collections.abc import Callable
+from ctypes import wintypes
+
+user32 = ctypes.WinDLL("user32", use_last_error=True)
+kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+
+MOVER, ABSOLUTO = 0x0001, 0x8000
+WM_HOTKEY, WM_QUIT = 0x0312, 0x0012
+SIN_REPETIR = 0x4000
+VK_F8 = 0x77
+BOTONES = (0x01, 0x02, 0x04)
+
+
+class _Raton(ctypes.Structure):
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("datos", wintypes.DWORD),
+        ("marcas", wintypes.DWORD),
+        ("hora", wintypes.DWORD),
+        ("extra", ctypes.c_size_t),
+    ]
+
+
+class _Entrada(ctypes.Structure):
+    # INPUT es una unión; el ratón es su miembro más grande, así que el tamaño es correcto.
+    _fields_ = [("tipo", wintypes.DWORD), ("raton", _Raton)]
+
+
+user32.SendInput.argtypes = (wintypes.UINT, ctypes.POINTER(_Entrada), ctypes.c_int)
+user32.SendInput.restype = wintypes.UINT
+user32.GetAsyncKeyState.restype = ctypes.c_short
+user32.SetProcessDpiAwarenessContext.argtypes = (ctypes.c_void_p,)
+
+
+def usar_pixeles_reales() -> None:
+    """PerMonitorV2: sin esto, con escalado de pantalla las coordenadas salen mal."""
+    user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+
+
+def tamano_pantalla() -> tuple[int, int]:
+    return user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)
+
+
+def posicion() -> tuple[int, int]:
+    p = wintypes.POINT()
+    if not user32.GetCursorPos(ctypes.byref(p)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return p.x, p.y
+
+
+def boton_pulsado() -> bool:
+    return any(user32.GetAsyncKeyState(b) & 0x8000 for b in BOTONES)
+
+
+def normalizar(pixel: int, total: int) -> int:
+    """De píxel a la escala 0-65535 de SendInput, apuntando al centro del píxel."""
+    return min(65535, ((2 * pixel + 1) * 65536) // (2 * total))
+
+
+def mover(x: int, y: int) -> bool:
+    """Mueve el puntero en la pantalla principal. @spec REQ-03"""
+    ancho, alto = tamano_pantalla()
+    raton = _Raton(normalizar(x, ancho), normalizar(y, alto), 0, MOVER | ABSOLUTO, 0, 0)
+    entrada = _Entrada(0, raton)
+    return user32.SendInput(1, ctypes.byref(entrada), ctypes.sizeof(_Entrada)) == 1
+
+
+class TeclaGlobal(threading.Thread):
+    """F8 desde cualquier programa, en su propio hilo. @spec REQ-06
+
+    RegisterHotKey solo avisa de esta tecla: no ve lo demás que se escribe.
+    """
+
+    def __init__(self, al_pulsar: Callable[[], None], tecla: int = VK_F8) -> None:
+        super().__init__(daemon=True)
+        self._al_pulsar = al_pulsar
+        self._tecla = tecla
+        self._listo = threading.Event()
+        self._id = 0
+        self.registrada = False
+
+    def run(self) -> None:
+        self._id = kernel32.GetCurrentThreadId()
+        self.registrada = bool(user32.RegisterHotKey(None, 1, SIN_REPETIR, self._tecla))
+        self._listo.set()
+        mensaje = wintypes.MSG()
+        while self.registrada and user32.GetMessageW(ctypes.byref(mensaje), None, 0, 0) > 0:
+            if mensaje.message == WM_HOTKEY:
+                self._al_pulsar()
+        if self.registrada:
+            user32.UnregisterHotKey(None, 1)
+
+    def iniciar(self) -> bool:
+        self.start()
+        self._listo.wait(2)
+        return self.registrada
+
+    def parar(self) -> None:
+        user32.PostThreadMessageW(self._id, WM_QUIT, 0, 0)
+        self.join(timeout=2)

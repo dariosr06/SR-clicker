@@ -2,7 +2,7 @@
 
 Mueve el puntero de Windows con el dedo índice delante de una cámara.
 
-> **Estado: midiendo.** Todavía no hay aplicación. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
+> **Estado: midiendo.** Hay un puntero de prueba (`lab/puntero.py`), todavía no la aplicación. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
 
 ## Qué hará la primera versión
 
