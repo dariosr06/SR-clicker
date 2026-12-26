@@ -2,9 +2,9 @@
 
 ## Contexto del Proyecto (Context Snapshot)
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
-* **Estado actual**: F1 hecha y F2 a medias: cámara, modelo, puntero y bucle funcionan; falta calibración y ajustes.
+* **Estado actual**: F1 hecha y F2 a medias: cámara, modelo, puntero y bucle funcionan; la calibración y los dedos se eligen en la ventana; faltan los demás ajustes.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: F2.6, la calibración guiada.
+* **Próximo paso**: F2.7, el resto de ajustes.
 
 ## Checklist de Tareas
 
@@ -26,6 +26,7 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 
 ## Deuda Técnica
 
+- La calibración reconoce su cámara por el número y el tamaño de imagen, no por el nombre: otra cámara igual en el mismo puesto pasaría por la misma. Se arregla en F2.7, al elegir cámara por nombre (REQ-09).
 - `dbv-specs-ops/memory.archive.md` y `dbv-specs-ops/tasks/` describen el propio framework, no este proyecto. Se pueden borrar si Dario quiere.
 
 ---
@@ -35,4 +36,4 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 > **Última actualización:** 2026-12-26
 > **Punto exacto:** puntero mínimo (`lab/puntero.py`) probado por Dario: funciona. Temblor afinado con sus datos (beta 15, holgura 8 px), aceptado por Dario. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
 > **Pendiente:** resto de F0.1 (espejo, congelación, mano), F0.4 y la puntería de F0.6.
-> **Próximo paso:** F2.6, la calibración. Con cámara falta comprobar REQ-01 (cerrar Iriun a mitad), REQ-12 (teclear 60 s) y qué mano dice el modelo. Listar cámaras por nombre queda para Ajustes. Decidir con Dario si RNF-01 separa deriva y temblor.
+> **Próximo paso:** F2.7: cámara por nombre, mano preferente, suavizado y tecla (zona, espejo, clics, dedos y calibración ya se guardan). Al elegir cámara, la calibración debe guardar su nombre: hoy guarda el índice. Con cámara falta comprobar REQ-01 (cerrar Iriun a mitad), REQ-12 (teclear 60 s) y qué mano dice el modelo. Listar cámaras por nombre queda para Ajustes. Decidir con Dario si RNF-01 separa deriva y temblor.

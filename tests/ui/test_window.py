@@ -16,7 +16,7 @@ import time
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 import pytest  # noqa: E402
-from fakes import SCREEN, FakePointer, FakeSource, FakeTracker, Rig  # noqa: E402
+from fakes import SCREEN, FakePointer, FakeSource, FakeTracker, MemoryStore, Rig  # noqa: E402
 from PySide6.QtCore import QPoint, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QAbstractButton, QApplication, QSlider  # noqa: E402
@@ -32,29 +32,6 @@ from sr_clicker.ui.main_window import MainWindow  # noqa: E402
 from sr_clicker.ui.tray import Tray  # noqa: E402
 
 S = ControlState
-
-
-@pytest.fixture(scope="session")
-def qt():
-    application = QApplication.instance() or QApplication([])
-    application.setQuitOnLastWindowClosed(False)
-    application.setStyle("Fusion")
-    application.setStyleSheet(theme.STYLE)
-    return application
-
-
-@pytest.fixture
-def bench(qt):
-    """Ventana sobre un bucle que avanza a mano."""
-    rig = Rig()
-    window = MainWindow(rig.loop)
-    window._timer.stop()
-    window.show()
-    rig.run(n=3)
-    window.refresh()
-    yield rig, window
-    window.hide()
-    window.deleteLater()
 
 
 def contrast(a: str, b: str) -> float:
@@ -299,7 +276,7 @@ def running(qt, monkeypatch, hand):
     monkeypatch.setattr(app_module, "GlobalHotkey", lambda pressed: hotkey(pressed, 0x86))
     tracker, pointer = FakeTracker(), FakePointer()
     tracker.hand = hand()
-    application = app_module.SrClickerApp(SlowSource(time.perf_counter), tracker, pointer, SCREEN)
+    application = app_module.SrClickerApp(SlowSource(time.perf_counter), tracker, pointer, SCREEN, MemoryStore())
     assert isinstance(application.start(), Ok)
     QTest.qWait(300)
     yield application, pointer

@@ -2,7 +2,7 @@
 
 Mueve el puntero de Windows con el dedo índice delante de una cámara.
 
-> **Estado: en construcción.** El puntero y los clics funcionan (`src/`), con ventana e icono en la bandeja. Faltan la calibración y los ajustes. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
+> **Estado: en construcción.** El puntero y los clics funcionan (`src/`), con ventana e icono en la bandeja. Faltan parte de los ajustes, como elegir la cámara. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
 
 ## Qué hará la primera versión
 
@@ -11,7 +11,7 @@ Mueve el puntero de Windows con el dedo índice delante de una cámara.
 - Calibrar qué zona de la imagen equivale a la pantalla.
 - Medir su propia calidad: temblor, latencia y puntería.
 
-Los clics ya funcionan: pulgar para el izquierdo y meñique para el derecho. Poder cambiarlos llegará en la versión 0.2. Las imágenes de la cámara no se guardan ni salen del equipo.
+Los clics ya funcionan: pulgar para el izquierdo y meñique para el derecho. Qué hace cada dedo se elige en la ventana. Las imágenes de la cámara no se guardan ni salen del equipo.
 
 ## Documentación
 
@@ -33,7 +33,9 @@ py -3.12 -m venv .venv
 .venv\Scripts\pythonw abrir.pyw
 ```
 
-F8 activa y pausa. Levantar el pulgar es el clic izquierdo; el meñique, el derecho.
+F8 activa y pausa. Levantar el pulgar es el clic izquierdo; el meñique, el derecho. En «Dedos…» se cambia qué hace cada uno y en «Calibrar…» se ajusta la zona a tu mano.
+
+Los ajustes se guardan en `%APPDATA%\SR Clicker\ajustes.json`. No se guarda ninguna imagen.
 
 ## Tecnología
 

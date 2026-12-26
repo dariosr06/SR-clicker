@@ -37,6 +37,8 @@ class PreviewView(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.zone, self.mirror = ActiveZone(), True
+        self.outline: tuple[ImagePoint, ...] = ()  # esquinas calibradas: sustituyen a la zona
+        self.shows_zone = True
         self._snapshot: UiSnapshot | None = None
         self._grip: tuple[float, float] | None = None
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -53,8 +55,9 @@ class PreviewView(QWidget):
         if previous is None or previous.frame is not snapshot.frame or previous.hand is not snapshot.hand:
             self.update()
 
-    def show_zone(self, zone: ActiveZone, mirror: bool) -> None:
-        self.zone, self.mirror = zone, mirror
+    def show_zone(self, zone: ActiveZone, mirror: bool, outline: tuple[ImagePoint, ...] = ()) -> None:
+        self.zone, self.mirror, self.outline = zone, mirror, outline
+        self._grip = None if outline else self._grip
         self.update()
 
     # --- Coordenadas ---
@@ -85,7 +88,8 @@ class PreviewView(QWidget):
     # --- Mover la zona ---
 
     def mousePressEvent(self, event: QMouseEvent) -> None:  # noqa: N802
-        if event.button() is Qt.MouseButton.LeftButton and self.zone_rect().contains(event.position()):
+        editable = self.shows_zone and not self.outline
+        if editable and event.button() is Qt.MouseButton.LeftButton and self.zone_rect().contains(event.position()):
             p = self.to_image(event.position())
             self._grip = (p.x - self.zone.center.x, p.y - self.zone.center.y)
 
@@ -101,7 +105,9 @@ class PreviewView(QWidget):
 
     def keyPressEvent(self, event: QKeyEvent) -> None:  # noqa: N802
         key = Qt.Key(event.key())
-        if key in _ARROWS:
+        if self.outline or not self.shows_zone:
+            super().keyPressEvent(event)
+        elif key in _ARROWS:
             dx, dy = _ARROWS[key]
             c = self.zone.center
             self.zone_edited.emit(self.zone.moved_to(ImagePoint(c.x - dx if self.mirror else c.x + dx, c.y + dy)))
@@ -129,7 +135,15 @@ class PreviewView(QWidget):
         # Borde oscuro debajo: la zona se tiene que ver también sobre una imagen clara.
         for color, width in ((NEUTRAL, 5), (ACCENT, 2)):
             painter.setPen(QPen(QColor(color), width))
-            painter.drawRect(self.zone_rect())
+            if self.outline:
+                painter.setBrush(QColor(color))
+                for corner in self.outline:
+                    painter.drawEllipse(self.to_view(corner), width + 1, width + 1)
+                painter.setBrush(Qt.BrushStyle.NoBrush)
+                line = [self.to_view(corner) for corner in self.outline]
+                (painter.drawPolygon if len(line) > 3 else painter.drawPolyline)(line)
+            elif self.shows_zone:
+                painter.drawRect(self.zone_rect())
         self._paint_hand(painter)
         if self.hasFocus():
             painter.setPen(QPen(QColor(ON_SURFACE), 2))

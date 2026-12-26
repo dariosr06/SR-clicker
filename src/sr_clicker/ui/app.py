@@ -11,11 +11,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
 from ..application.control_loop import ControlLoop, UiSnapshot
-from ..application.ports import FrameSource, HandTracker, PointerDevice
+from ..application.ports import FrameSource, HandTracker, PointerDevice, SettingsStore
+from ..application.settings import Settings
 from ..domain.control import ControlState, ControlStateMachine
 from ..domain.geometry import ScreenSize
 from ..domain.gestures import GestureInterpreter
@@ -24,21 +25,33 @@ from ..domain.result import Err, Ok, Result
 from ..domain.smoothing import PointSmoother
 from ..infrastructure.camera import OpenCvCamera
 from ..infrastructure.hand_tracker import MediaPipeHandTracker
+from ..infrastructure.settings_store import JsonSettingsStore, default_path
 from ..infrastructure.windows_input import GlobalHotkey, WindowsPointer
 from .main_window import MainWindow
 from .theme import STYLE, state_icon
 from .tray import Tray
 
 MODEL = Path(__file__).resolve().parents[3] / "models" / "hand_landmarker.task"
+CAMERA = 0
+SAVE_MS = 500  # mover la zona cambia los ajustes muchas veces seguidas
 
 
 class SrClickerApp(QObject):
     """La ventana, la bandeja, la tecla y el bucle, con un solo camino para salir."""
 
     def __init__(
-        self, source: FrameSource, tracker: HandTracker, pointer: PointerDevice, screen: ScreenSize
+        self,
+        source: FrameSource,
+        tracker: HandTracker,
+        pointer: PointerDevice,
+        screen: ScreenSize,
+        store: SettingsStore,
     ) -> None:
         super().__init__()
+        self._store = store
+        self._unsaved: Settings | None = None
+        self._saving = QTimer(self, singleShot=True, interval=SAVE_MS)
+        self._saving.timeout.connect(self._save)
         self.loop: ControlLoop | None = None  # F8 puede llegar antes de tenerlo
         self.hotkey = GlobalHotkey(self._hotkey_pressed)
         registered = self.hotkey.start()
@@ -50,7 +63,9 @@ class SrClickerApp(QObject):
                 gestures=GestureInterpreter(),
             ),
         )  # fmt: skip
-        self.window = MainWindow(self.loop, registered.message if isinstance(registered, Err) else "")
+        warning = registered.message if isinstance(registered, Err) else ""
+        self.window = MainWindow(self.loop, warning, store.load(), str(CAMERA))
+        self.window.settings_changed.connect(self._settings_changed)
         self.tray = Tray(self)
         self._closed = False
         self.window.refreshed.connect(self._refreshed)
@@ -79,6 +94,18 @@ class SrClickerApp(QObject):
         seen = self.window.isActiveWindow() and self.window.isVisible() and not self.window.isMinimized()
         self.tray.show_snapshot(snapshot, seen)
 
+    def _settings_changed(self, settings: Settings) -> None:
+        """@spec REQ-13"""
+        self._unsaved = settings
+        self._saving.start()
+
+    def _save(self) -> None:
+        if self._unsaved is not None:
+            saved = self._store.save(self._unsaved)
+            if isinstance(saved, Ok):
+                self._unsaved = None
+            self.window.unsaved = saved.message if isinstance(saved, Err) else ""
+
     def hide_window(self) -> None:
         self.window.hide()
         self.tray.tell("SR Clicker sigue funcionando", "La cámara sigue encendida. F8 activa y pausa.")
@@ -96,6 +123,7 @@ class SrClickerApp(QObject):
         """Una sola vez. El icono sigue a la vista hasta que la cámara se ha cerrado."""
         if not self._closed:
             self._closed = True
+            self._save()
             self.loop.stop()
             self.hotkey.stop()
             self.tray.icon.hide()
@@ -112,7 +140,9 @@ def main() -> int:
     screen = pointer.screen_size()
     code = 0
     if isinstance(screen, Ok):
-        app = SrClickerApp(OpenCvCamera(), MediaPipeHandTracker(MODEL), pointer, screen.value)
+        app = SrClickerApp(
+            OpenCvCamera(CAMERA), MediaPipeHandTracker(MODEL), pointer, screen.value, JsonSettingsStore(default_path())
+        )
         started = app.start()
         code = qt.exec() if isinstance(started, Ok) else 1
         problem = started.message if isinstance(started, Err) else ""

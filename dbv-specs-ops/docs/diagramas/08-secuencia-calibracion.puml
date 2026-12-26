@@ -10,10 +10,10 @@ V -> S : iniciar (control en pausa)
 loop cuatro esquinas
   V -> U : muestra el objetivo
   loop hasta 1 s estable
-    V -> S : add_sample(punto del índice)
+    V -> S : add(punto del índice)
   end
   alt no se estabiliza en 10 s
-    V -> U : pide repetir el punto
+    V -> U : explica cómo estarse quieto
   end
 end
 S -> H : from_corners(4 medianas, 4 objetivos)
@@ -21,13 +21,13 @@ alt zona cruzada o con un lado menor del 15 %
   H --> S : error
   V -> U : explica la causa, conserva la anterior
 else zona válida
-  V -> U : quinto objetivo, en el centro
-  V -> S : add_sample(punto del índice)
-  S -> H : error_at(centro)
-  alt error de 60 px o menos
+  V -> U : quinto objetivo, en el centro,\ny dónde cae el puntero
+  V -> S : add(punto del índice)
+  S -> H : error_px(centro)
+  alt 1 s a 60 px o menos
     V -> A : save(calibración, cámara, formato)
     V -> U : calibración guardada
-  else error mayor
+  else 20 s sin conseguirlo
     V -> U : propone repetir, conserva la anterior
   end
 end

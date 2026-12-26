@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QAccessible, QAccessibleAnnouncementEvent, QColor, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QWidget
 
 from ..domain.control import ControlState
 
@@ -47,7 +48,7 @@ LOOKS = {
 
 STYLE = f"""
 * {{ font-family: "Segoe UI"; font-size: 14px; color: {ON_SURFACE}; }}
-QMainWindow, QMessageBox {{ background: {NEUTRAL}; }}
+QMainWindow, QMessageBox, QDialog, #calibration {{ background: {NEUTRAL}; }}
 #panel {{ background: {SURFACE}; border-radius: 8px; }}
 #state {{ font-size: 20px; font-weight: 600; }}
 #secondary {{ color: {ON_NEUTRAL}; }}
@@ -57,6 +58,9 @@ QPushButton:disabled {{ color: {ON_NEUTRAL}; }}
 QPushButton#primary {{ background: {ACCENT}; border-color: {ACCENT}; color: {NEUTRAL}; font-weight: 600; }}
 QPushButton#primary:disabled {{ background: {SURFACE}; border-color: {OUTLINE}; color: {ON_NEUTRAL}; }}
 QPushButton:focus, QPushButton#primary:focus {{ border-color: {ON_SURFACE}; }}
+QComboBox {{ background: {SURFACE}; border: 2px solid {OUTLINE}; border-radius: 6px; padding: 6px 12px; min-height: 20px; }}
+QComboBox:focus {{ border-color: {ON_SURFACE}; }}
+QComboBox QAbstractItemView {{ background: {SURFACE}; selection-background-color: {ACCENT}; selection-color: {NEUTRAL}; }}
 QCheckBox {{ spacing: 8px; padding: 4px; border: 2px solid transparent; border-radius: 4px; }}
 QCheckBox:focus, QSlider:focus {{ border: 2px solid {ACCENT}; border-radius: 4px; }}
 QCheckBox::indicator {{ width: 18px; height: 18px; border: 2px solid {OUTLINE}; border-radius: 4px; }}
@@ -68,6 +72,12 @@ QMenu, QToolTip {{ background: {SURFACE}; border: 1px solid {OUTLINE}; }}
 QMenu::item {{ padding: 6px 24px; }}
 QMenu::item:selected {{ background: {ACCENT}; color: {NEUTRAL}; }}
 """
+
+
+def announce(widget: QWidget, text: str) -> None:
+    """Para lectores de pantalla: el texto cambia sin que el foco se mueva (WCAG 4.1.3)."""
+    if QAccessible.isActive():
+        QAccessible.updateAccessibility(QAccessibleAnnouncementEvent(widget, text))
 
 
 def state_icon(state: ControlState) -> QIcon:

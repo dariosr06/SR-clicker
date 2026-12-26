@@ -20,8 +20,8 @@ from .control import (
     CursorVerdict,
     HandPresence,
 )
-from .geometry import ScreenNorm, ScreenPx, ScreenSize
-from .gestures import ButtonAction, GestureInterpreter
+from .geometry import ImagePoint, ScreenNorm, ScreenPx, ScreenSize
+from .gestures import ButtonAction, Finger, GestureInterpreter
 from .hand import FingerReader, FingerState, HandObservation
 from .mapping import PointerMapper, ZoneMapper
 from .smoothing import NOMINAL_FPS, PointSmoother, Reacquisition
@@ -79,7 +79,7 @@ class PointerController:
         """
         was_active = self.state.active
         state = self.machine.on_event(event)
-        if state.active != was_active:
+        if state.active != was_active or state is ControlState.CALIBRATING:
             self._forget()
         return state
 
@@ -116,11 +116,17 @@ class PointerController:
         if self.gestures is not None:
             self.gestures.release_all()
 
-    def _target(self, hand: HandObservation | None) -> ScreenNorm | None:
+    def look(self, hand: HandObservation | None) -> ImagePoint | None:
+        """Dónde está la punta del índice, si la mano está señalando. No mueve nada."""
         usable = hand is not None and hand.is_finite()
         self._raised = self.fingers.read(hand) if hand is not None and usable else None
-        pointing = self._raised is not None and self._raised.is_pointing()
-        return self.mapper.map(hand.index_tip()) if hand is not None and pointing else None
+        middle_free = self.gestures is not None and self.gestures.uses(Finger.MIDDLE)
+        pointing = self._raised is not None and self._raised.is_pointing(middle_free)
+        return hand.index_tip() if hand is not None and pointing else None
+
+    def _target(self, hand: HandObservation | None) -> ScreenNorm | None:
+        tip = self.look(hand)
+        return self.mapper.map(tip) if tip is not None else None
 
     def _judge_mouse(self, cursor: CursorReading, now: float) -> None:
         self.verdict = self.arbiter.judge(cursor, now)

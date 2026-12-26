@@ -72,12 +72,13 @@ class FingerState:
     ring: bool
     pinky: bool
 
-    def is_pointing(self) -> bool:
+    def is_pointing(self, middle_free: bool = False) -> bool:
         """Índice arriba, corazón y anular abajo. @spec REQ-12
 
-        No mira pulgar ni meñique: son los clics de v0.2 y cada uno pararía el puntero.
+        No mira pulgar ni meñique: son los clics de v0.2 y cada uno pararía el puntero. Con
+        `middle_free` tampoco el corazón, porque el usuario le ha dado una acción (REQ-18).
         """
-        return self.index and not self.middle and not self.ring
+        return self.index and (middle_free or not self.middle) and not self.ring
 
 
 @dataclass(slots=True)

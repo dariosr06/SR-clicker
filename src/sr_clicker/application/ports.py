@@ -18,6 +18,7 @@ from ..domain.geometry import ScreenPx, ScreenSize
 from ..domain.gestures import ButtonAction
 from ..domain.hand import HandObservation
 from ..domain.result import Result
+from .settings import Settings
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -76,3 +77,11 @@ class PointerDevice(Protocol):
     def confirm_releases(self) -> None:
         """Vuelve a soltar lo que siga pulsado. El sistema puede ignorar una orden sin avisar."""
         ...
+
+
+class SettingsStore(Protocol):
+    """@spec REQ-13"""
+
+    def load(self) -> Settings: ...
+
+    def save(self, settings: Settings) -> Result[None]: ...

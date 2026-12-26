@@ -41,7 +41,7 @@ Diagrama: [diagramas/01-casos-de-uso.puml](diagramas/01-casos-de-uso.puml).
 - **Alternativa:** 1a) El usuario mueve el ratón físico: el sistema le cede el puntero y solo lo retoma cuando el ratón lleva un momento quieto.
 
 ### CU-03 · Calibrar la zona de movimiento
-- **Flujo:** 1) El usuario abre la calibración. 2) El sistema muestra un objetivo en cada esquina, uno por uno. 3) El usuario señala cada objetivo y mantiene el dedo. 4) El sistema muestra un quinto objetivo en el centro para comprobar el resultado. 5) Guarda la calibración.
+- **Flujo:** 1) El usuario abre la calibración. 2) El sistema muestra un objetivo en cada esquina, uno por uno. 3) El usuario señala cada objetivo y mantiene el dedo. 4) El sistema muestra un quinto objetivo en el centro y dónde caería el puntero; el usuario lo lleva allí y lo mantiene. 5) Guarda la calibración.
 - **Alternativas:** 3a) El dedo no se estabiliza: se repite ese punto. 4a) El error supera el límite o los puntos no forman una zona válida: se descarta y se conserva la anterior. *a) El usuario cancela: no cambia nada.
 - **Nota:** el control del puntero está en pausa mientras se calibra.
 
@@ -67,13 +67,13 @@ Prioridad: **[M]** imprescindible para v0.1 · **[D]** debería estar, se recort
 - [ ] **REQ-09 · [M] Calibración guiada:** cuatro esquinas y un punto de comprobación (CU-03). *Aceptación:* rechaza zonas cruzadas, casi planas o con un lado menor del 15 % de la imagen; la calibración solo vale para la cámara y resolución con que se hizo; el error en el punto central es de 60 px o menos.
 - [ ] **REQ-10 · [M] Vista previa y estado:** ventana con la imagen, los puntos de la mano, la zona activa y el estado actual. *Aceptación:* cada estado se distingue por texto, no solo por color.
 - [ ] **REQ-11 · [M] Métricas:** mide y guarda tiempo por etapa, temblor y puntería. *Aceptación:* genera un CSV con el que se comprueban RNF-01 a RNF-04.
-- [ ] **REQ-12 · [M] Pose de señalar:** solo controla con el índice extendido y el corazón y el anular recogidos. El pulgar y el meñique quedan libres, reservados para los clics de v0.2. *Aceptación:* escribiendo 60 s en el teclado ante la cámara, el puntero no se mueve; levantar el pulgar o el meñique no corta el control. Son reglas geométricas, sin entrenamiento.
+- [ ] **REQ-12 · [M] Pose de señalar:** solo controla con el índice extendido y el corazón y el anular recogidos. El pulgar y el meñique quedan libres, reservados para los clics de v0.2; el corazón también, si el usuario le da una acción (REQ-18). *Aceptación:* escribiendo 60 s en el teclado ante la cámara, el puntero no se mueve; levantar el pulgar o el meñique no corta el control. Son reglas geométricas, sin entrenamiento.
 - [ ] **REQ-13 · [D] Ajustes persistentes:** cámara, suavizado, zona y tecla se guardan. *Aceptación:* siguen tras reiniciar; un fichero dañado no impide arrancar y se vuelve a los valores por defecto.
 - [ ] **REQ-14 · [D] Mano preferente:** con dos manos en la imagen, sigue la elegida. *Aceptación:* no salta de una a otra.
 - [ ] **REQ-15 · [P] Clic y arrastre (v0.2):** levantar el pulgar es el botón izquierdo y levantar el meñique, el derecho; mantenerlo levantado mantiene el botón pulsado, para arrastrar. *Aceptación:* 95 % de aciertos en 40 intentos por dedo, como mucho un clic falso por minuto y 10 px de desvío del puntero al hacer clic. Al pausar, perder la mano, ceder al ratón o fallar algo, se suelta cualquier botón pulsado.
 - [ ] **REQ-16 · [P] Clasificador de gestos entrenado**, solo si las reglas geométricas no bastan.
 - [ ] **REQ-17 · [P] Varios monitores.**
-- [ ] **REQ-18 · [P] Gestos personalizables (v0.2):** el usuario elige qué acción hace cada dedo, o ninguna. *Aceptación:* se cambia en Ajustes sin reiniciar, avisa si dos dedos hacen lo mismo y se puede volver a los valores por defecto.
+- [ ] **REQ-18 · [P] Gestos personalizables (v0.2):** el usuario elige qué hacen el pulgar, el corazón y el meñique: clic izquierdo, doble clic, clic derecho, botón central o nada. El índice mueve y el anular tiene que estar doblado. *Aceptación:* se cambia en Ajustes sin reiniciar, avisa si dos dedos hacen lo mismo y se puede volver a los valores por defecto.
 - [ ] **REQ-19 · [P] Desplazamiento** con un gesto por definir.
 
 ## ⚙️ 5. Requisitos no funcionales

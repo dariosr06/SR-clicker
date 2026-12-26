@@ -19,7 +19,7 @@ Criterio: usar lo que ya existe antes de programarlo.
 | Suavizado | `OneEuroFilter` | Librería de los autores del filtro |
 | Puntero y tecla global | `SendInput` y `RegisterHotKey`, con `ctypes` | Sin instalar nada; la tecla no espía el teclado |
 | Ventana y bandeja | `PySide6-Essentials` | Vídeo, bandeja y pantalla completa. Elegida por Dario el 2026-12-26; añade unos 57 MB |
-| Ajustes | JSON validado con `pydantic` | Un fichero dañado no impide arrancar |
+| Ajustes | JSON validado a mano | Son cinco datos: no compensa añadir `pydantic`. Un fichero dañado no impide arrancar |
 | Tests | `pytest` | — |
 
 Versiones en `project.config.md`. Rust queda descartado para v0.1 (REJECTED-04 en `memory.md`).
@@ -74,9 +74,9 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `CalibrationSession` | Objetivos, muestras y validación | REQ-09 |
 | `MetricsRecorder` | Tiempos, temblor y CSV | REQ-11 |
 | `FittsTest` | Prueba de puntería | REQ-11, RNF-03, RNF-04 |
-| `Settings` | Ajustes, siempre validados al cargar | REQ-13 |
+| `Settings` | Zona, espejo, clics, dedos y calibración, siempre validados al cargar | REQ-13, REQ-18 |
 | `CalibrationProfile` | Calibración unida a su cámara y resolución | REQ-09 |
-| `SrClickerApp`, `MainWindow`, `PreviewView`, `Tray` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
+| `SrClickerApp`, `MainWindow`, `PreviewView`, `CalibrationView`, `FingersDialog`, `Tray` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
 
 ### Infraestructura · [diagrama](diagramas/05-clases-infraestructura.svg)
 
@@ -85,7 +85,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `OpenCvCamera` | Cámara real. En los tests, una falsa. Si no abre, distingue el bloqueo de privacidad de Windows | REQ-01, RNF-13 |
 | `MediaPipeHandTracker` | Envía fotogramas a MediaPipe, convierte su respuesta en `HandObservation` y elige la mano preferente | REQ-02, REQ-14 |
 | `WindowsPointer` | Puntero y botones reales. En los tests, uno falso | REQ-03, RNF-13 |
-| `JsonSettingsStore` | Leer y guardar ajustes | REQ-13 |
+| `JsonSettingsStore` | Leer y guardar ajustes en `%APPDATA%\SR Clicker\ajustes.json`. Cada uno se valida por separado | REQ-13 |
 | `GlobalHotkey` | Pausar desde cualquier programa | REQ-06 |
 
 ## 🔄 Comportamiento
@@ -119,6 +119,7 @@ Reglas:
 
 - El filtro va **después** del mapeo, en coordenadas de pantalla de 0 a 1. Así `beta`, que depende de las unidades, no cambia al variar la resolución o la zona.
 - El modelo recibe la imagen **sin espejo**, porque invertirla cambia mano izquierda por derecha. El espejo se aplica al mapear y al dibujar la vista previa, y se guarda por cámara, porque algunas ya entregan la imagen invertida. MediaPipe 1.5 documenta que con la imagen en espejo la mano sale cambiada; se comprueba con Iriun en F0.1.
+- **Calibrar** es un estado propio del bucle: el modelo mira la mano, pero nada mueve el puntero. `CalibrationSession` no sabe de hilos: la ventana le pasa lo último que se ha visto, con su instante.
 - **La homografía solo vale cerca de la zona calibrada.** Lejos de ella el denominador se acerca a cero o cambia de signo y el puntero saltaría al lado opuesto. Si no es válido, o el resultado no es un número finito, no se mueve.
 - **El árbitro admite 3 px de diferencia** entre lo pedido y lo real, porque `SendInput` trabaja de 0 a 65535 y redondea.
 - **Si el píxel no cambia, no se envía nada.** Repetirlo devolvería a su sitio un ratón que se mueve despacio y el usuario no recuperaría el mando.
@@ -181,7 +182,7 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Cada dedo queda bloqueado hasta que se baje, y mientras no estorba al otro.
 - **Clavado mientras se pulsa:** el puntero no sigue al dedo hasta que se aleja 60 px; entonces arrastra. Los primeros 0,25 s no cuentan, porque el propio gesto da un tirón. Así un clic normal no se convierte en un arrastre.
 - **Doble clic:** dos toques breves (menos de 0,5 s pulsado) con el puntero aún clavado (0,7 s tras soltar). Windows solo da medio segundo; si ya pasó, se envía un clic de más pegado al segundo. Se descartó ampliar el tiempo de Windows porque cambia un ajuste del sistema. Coste: dos clics sueltos en el mismo sitio y muy seguidos pueden contar como tres.
-- **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La personalización llega con Ajustes.
+- **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La acción de cada dedo se elige en `FingersDialog` (REQ-18).
 
 ## 🔗 Integraciones externas
 

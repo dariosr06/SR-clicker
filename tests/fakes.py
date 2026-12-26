@@ -13,6 +13,7 @@ import numpy as np
 from sr_clicker.application import control_loop as cl
 from sr_clicker.application.control_loop import ControlLoop
 from sr_clicker.application.ports import Frame
+from sr_clicker.application.settings import Settings
 from sr_clicker.domain.control import ControlStateMachine
 from sr_clicker.domain.geometry import ScreenPx, ScreenSize
 from sr_clicker.domain.gestures import ButtonAction, GestureInterpreter, MouseButton
@@ -100,6 +101,20 @@ class FakePointer:
     def release_all(self) -> None:
         if not self.locked:
             self.held.clear()
+
+
+class MemoryStore:
+    def __init__(self, settings: Settings | None = None) -> None:
+        self.settings, self.saves = settings or Settings(), 0
+        self.broken = False
+
+    def load(self) -> Settings:
+        return self.settings
+
+    def save(self, settings: Settings):
+        if not self.broken:
+            self.settings, self.saves = settings, self.saves + 1
+        return Err("no se puede guardar") if self.broken else Ok(None)
 
 
 class Rig:

@@ -19,10 +19,10 @@ from typing import TypeAlias
 import numpy as np
 
 from ..domain.control import ControlEvent, ControlState, CursorReading, CursorVerdict
-from ..domain.geometry import ActiveZone
-from ..domain.gestures import GestureInterpreter
+from ..domain.geometry import ActiveZone, ImagePoint, ScreenSize
+from ..domain.gestures import DEFAULT_BINDINGS, Bindings, Finger, GestureInterpreter
 from ..domain.hand import HandObservation
-from ..domain.mapping import ZoneMapper
+from ..domain.mapping import HomographyMapper, ZoneMapper
 from ..domain.pointer import MoveTo, PointerCommand, PointerController
 from ..domain.result import Err, Ok, Result
 from .ports import Frame, FrameSource, HandTracker, PointerDevice
@@ -54,6 +54,14 @@ class Limits:
     recovery_frames: int = 10  # un cartel de «desconectado» también es una imagen nueva
 
 
+@dataclass(frozen=True, slots=True)
+class Sighting:
+    """Dónde señala el índice al calibrar, o None si no señala, y cuándo se vio."""
+
+    point: ImagePoint | None = None
+    at: float = -float("inf")
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class UiSnapshot:
     """Lo que necesita una ventana para pintarse. @spec REQ-10"""
@@ -65,7 +73,8 @@ class UiSnapshot:
     fps: float
     own_ms: float
     clicks_enabled: bool
-    clicks_blocked: bool
+    clicks_blocked: tuple[Finger, ...]
+    pointing: Sighting
 
 
 class ControlLoop:
@@ -91,6 +100,9 @@ class ControlLoop:
         self._limits, self._clock = limits, clock
         self._lock = threading.RLock()  # protege `_controller`
         self._active, self._stopping = threading.Event(), threading.Event()
+        self._calibrating = threading.Event()
+        self._seen = Sighting()
+        self._bindings: Bindings = DEFAULT_BINDINGS
         self._threads: list[threading.Thread] = []
         self._opened = False
         self._camera_ok, self._camera_lost = False, False  # ninguna de las dos: aún abriéndose
@@ -131,9 +143,11 @@ class ControlLoop:
         self._pointer.release_all()
 
     def toggle(self) -> None:
-        """La tecla de pausa. @spec REQ-06"""
+        """La tecla de pausa. Calibrando, cancela. @spec REQ-06"""
         surprised = self._clock() - self._stopped_itself_at < self._limits.surprise_s
-        if self._active.is_set() or not surprised:
+        if self._calibrating.is_set():
+            self.stop_calibration()
+        elif self._active.is_set() or not surprised:
             self.set_active(not self._active.is_set())
 
     def set_active(self, on: bool) -> None:
@@ -151,15 +165,49 @@ class ControlLoop:
         with self._lock:
             self._controller.mapper = ZoneMapper(zone, mirror)
 
-    def set_clicks(self, enabled: bool) -> None:
-        """@spec REQ-15"""
+    def set_calibration(self, mapper: HomographyMapper) -> None:
+        """@spec REQ-09"""
         with self._lock:
-            self._controller.gestures = GestureInterpreter() if enabled else None
+            self._controller.mapper = mapper
+
+    def set_clicks(self, enabled: bool, bindings: Bindings | None = None) -> None:
+        """Sin `bindings`, cada dedo sigue haciendo lo mismo. @spec REQ-15, REQ-18"""
+        with self._lock:
+            self._bindings = self._bindings if bindings is None else dict(bindings)
+            self._controller.gestures = GestureInterpreter(self._bindings) if enabled else None
         self._pointer.release_all()
+
+    def start_calibration(self) -> Result[None]:
+        """El modelo mira la mano, pero nada mueve el puntero. @spec REQ-09"""
+        self.set_active(False)
+        started: Result[None] = Err(BUSY)
+        if self._lock.acquire(timeout=1.0):
+            try:
+                if self._camera_ok and not self._stopping.is_set():
+                    self._active.clear()  # F8 pudo activar mientras se esperaba el cerrojo
+                    self._controller.handle(ControlEvent.PAUSE)
+                    self._controller.handle(ControlEvent.CALIBRATE)
+                    self._activated_at = self._answered_at = self._clock()
+                    self._hand, self._seen, self._notice = None, Sighting(), ""
+                    self._calibrating.set()
+                    started = Ok(None)
+                else:
+                    started = Err(self._notice if self._camera_lost else OPENING)
+            finally:
+                self._lock.release()
+        return started
+
+    def stop_calibration(self) -> None:
+        self._calibrating.clear()
+
+    @property
+    def screen(self) -> ScreenSize:
+        return self._controller.screen
 
     @property
     def state(self) -> ControlState:
         state = self._controller.state if self._active.is_set() else ControlState.PAUSED
+        state = ControlState.CALIBRATING if self._calibrating.is_set() else state
         return ControlState.FAILED if self._camera_lost else state
 
     def snapshot(self) -> UiSnapshot:
@@ -169,12 +217,13 @@ class ControlLoop:
         return UiSnapshot(
             self.state,
             self._frame,
-            self._hand if controlling else None,
+            self._hand if self._watching_hand() else None,
             BLOCKED if blocked else self._notice,
             self._fps,
             statistics.median(list(self.own_ms)[-30:] or [0.0]),
             gestures is not None,
-            controlling and gestures is not None and gestures.blocked,
+            gestures.blocked if controlling and gestures is not None else (),
+            self._seen,
         )
 
     # --- Pausa y fallos ---
@@ -182,8 +231,13 @@ class ControlLoop:
     def _in_control(self) -> bool:
         return self._active.is_set() and self._camera_ok
 
+    def _watching_hand(self) -> bool:
+        """El modelo solo trabaja al controlar o calibrar (RNF-06)."""
+        return self._in_control() or (self._calibrating.is_set() and self._camera_ok)
+
     def _pause(self, notice: str = "") -> None:
         self._active.clear()
+        self._calibrating.clear()
         self._pointer.release_all()
         self._notice = notice
         if notice:
@@ -194,6 +248,7 @@ class ControlLoop:
         if self._lock.acquire(timeout=1.0):
             try:
                 if self._camera_ok and not self._stopping.is_set():  # pudo perderse esperando
+                    self._calibrating.clear()
                     self._controller.handle(ControlEvent.PAUSE)
                     state = self._controller.handle(ControlEvent.ACTIVATE)
                     self._activated_at = self._answered_at = self._clock()
@@ -275,7 +330,7 @@ class ControlLoop:
             self._camera_ok, self._camera_lost = True, False
         elif self._camera_lost and self._clock() - (self._new_at or self._opened_at) > self._limits.reopen_s:
             self._reopen()  # sigue «funcionando» pero repite la misma imagen
-        if self._in_control():  # en pausa el modelo no trabaja (RNF-06)
+        if self._watching_hand():
             self._submitted_at = self._clock()
             sent = self._tracker.submit(frame)
             if isinstance(sent, Err):
@@ -292,10 +347,11 @@ class ControlLoop:
         if self._opened and not self._camera_lost and self._silent():
             self._lose_camera(FROZEN)
         waiting = self._submitted_at > self._answered_at
-        if self._in_control() and waiting and self._clock() - self._answered_at > self._limits.model_s:
+        if self._watching_hand() and waiting and self._clock() - self._answered_at > self._limits.model_s:
             self._pause(MODEL_SILENT)
         if not self._camera_ok:
             self._active.clear()
+            self._calibrating.clear()
         if not self._in_control():
             self._pointer.release_all()  # por si Windows no dejó soltar un botón al pausar
         self._pointer.confirm_releases()
@@ -307,8 +363,11 @@ class ControlLoop:
         try:
             self._answered_at = self._clock()
             with self._lock:
-                if self._in_control() and captured_at >= self._activated_at:
+                fresh = captured_at >= self._activated_at
+                if fresh and self._in_control():
                     self._control(hand, captured_at)
+                elif fresh and self._calibrating.is_set():
+                    self._hand, self._seen = hand, Sighting(self._controller.look(hand), captured_at)
             finished = True
         finally:
             if not finished:

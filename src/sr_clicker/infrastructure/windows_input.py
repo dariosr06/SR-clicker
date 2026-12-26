@@ -26,9 +26,9 @@ _WM_HOTKEY, _WM_QUIT = 0x0312, 0x0012
 _NO_REPEAT = 0x4000
 _QUERY_INFORMATION = 0x0400
 VK_F8 = 0x77
-_KEYS: dict[MouseButton | None, int] = {MouseButton.LEFT: 0x01, MouseButton.RIGHT: 0x02, None: 0x04}
-_PRESS = {MouseButton.LEFT: 0x0002, MouseButton.RIGHT: 0x0008}
-_RELEASE = {MouseButton.LEFT: 0x0004, MouseButton.RIGHT: 0x0010}
+_KEYS = {MouseButton.LEFT: 0x01, MouseButton.RIGHT: 0x02, MouseButton.MIDDLE: 0x04}
+_PRESS = {MouseButton.LEFT: 0x0002, MouseButton.RIGHT: 0x0008, MouseButton.MIDDLE: 0x0020}
+_RELEASE = {MouseButton.LEFT: 0x0004, MouseButton.RIGHT: 0x0010, MouseButton.MIDDLE: 0x0040}
 
 REFUSED = (
     "Windows no deja usar el puntero ahora: la pantalla está bloqueada o hay una ventana de "
@@ -106,7 +106,7 @@ class WindowsPointer:
         self._held: set[MouseButton] = set()
         self._unsure: set[MouseButton] = set()  # soltados sin saber si Windows hizo caso
         self._pressed_at: dict[MouseButton, float] = {}
-        self._released_at: dict[MouseButton | None, float] = {}
+        self._released_at: dict[MouseButton, float] = {}
 
     def screen_size(self) -> Result[ScreenSize]:
         width, height = user32.GetSystemMetrics(0), user32.GetSystemMetrics(1)

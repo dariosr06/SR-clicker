@@ -14,7 +14,7 @@ import pytest
 
 from sr_clicker.domain.control import ControlEvent, ControlState, ControlStateMachine, CursorReading
 from sr_clicker.domain.geometry import ScreenPx, ScreenSize
-from sr_clicker.domain.gestures import Finger, GestureInterpreter, MouseButton
+from sr_clicker.domain.gestures import Finger, FingerAction, GestureInterpreter, MouseButton
 from sr_clicker.domain.pointer import MoveTo, PointerController
 from sr_clicker.domain.smoothing import PointSmoother
 
@@ -225,7 +225,7 @@ def test_una_perdida_breve_no_suelta_lo_que_se_arrastra(hand) -> None:
 
 def test_los_botones_se_pueden_cambiar_o_quitar(hand) -> None:
     """@spec REQ-18"""
-    desk = Desk(bindings={Finger.THUMB: RIGHT, Finger.PINKY: None})
+    desk = Desk(bindings={Finger.THUMB: FingerAction.RIGHT_CLICK, Finger.PINKY: None})
     desk.show(hand(), 20)
     desk.show(hand(**PINKY), 10)
     desk.show(hand(), 5)
@@ -277,7 +277,7 @@ def test_arrastrar_nada_mas_pulsar_no_se_queda_corto(hand) -> None:
 
 def test_un_dedo_sin_boton_no_deja_el_puntero_clavado(hand) -> None:
     """@spec REQ-18"""
-    desk = Desk(bindings={Finger.THUMB: LEFT, Finger.PINKY: None})
+    desk = Desk(bindings={Finger.THUMB: FingerAction.LEFT_CLICK, Finger.PINKY: None})
     desk.show(hand(), 20)
     desk.show(hand(**THUMB), 5)
     desk.show(hand(), 4)
@@ -291,3 +291,45 @@ def test_sin_gestos_no_hay_clics(hand) -> None:
     desk.show(hand(), 20)
     desk.show(hand(**THUMB), 10)
     assert desk.log == []
+
+
+def test_el_corazon_hace_clic_si_se_elige_y_si_no_corta_el_control(hand) -> None:
+    """@spec REQ-12, REQ-18"""
+    chosen = Desk(bindings={Finger.MIDDLE: FingerAction.LEFT_CLICK})
+    usual = Desk()
+    for desk in (chosen, usual):
+        desk.show(hand(), 20)
+        desk.show(hand(middle=170), 10)
+        desk.show(hand(), 5)
+    assert chosen.buttons() == [(LEFT, True), (LEFT, False)]
+    assert usual.buttons() == []
+
+
+def test_con_el_corazon_elegido_la_mano_abierta_sigue_sin_controlar(hand) -> None:
+    """@spec REQ-12"""
+    desk = Desk(bindings={Finger.MIDDLE: FingerAction.LEFT_CLICK})
+    desk.show(hand(middle=170, ring=170, thumb=0.9, pinky=1.8), 20)
+    assert desk.log == [] and desk.buttons() == []
+
+
+def test_un_dedo_puede_hacer_doble_clic_de_una_vez(hand) -> None:
+    """@spec REQ-18"""
+    desk = Desk(bindings={Finger.THUMB: FingerAction.DOUBLE_CLICK})
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 5)
+    assert desk.buttons() == [(LEFT, True), (LEFT, False), (LEFT, True)]
+    desk.show(hand(), 5)
+    desk.show(hand(**THUMB), 5)
+    desk.show(hand(), 5)
+    assert desk.buttons() == [(LEFT, True), (LEFT, False), (LEFT, True), (LEFT, False)] * 2
+    assert not any(desk.doubles)
+
+
+def test_un_dedo_sin_accion_puede_quedarse_levantado(hand) -> None:
+    """Quien quita el pulgar suele llevarlo siempre fuera. @spec REQ-18"""
+    desk = Desk(bindings={Finger.THUMB: None, Finger.PINKY: FingerAction.LEFT_CLICK})
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 10)
+    assert desk.controller.gestures.blocked == ()
+    desk.show(hand(**THUMB, **PINKY), 5)
+    assert desk.buttons() == [(LEFT, True)]

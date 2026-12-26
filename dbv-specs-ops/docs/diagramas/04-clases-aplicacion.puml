@@ -35,12 +35,14 @@ package application {
     notice: str
     fps: float
     clicks_enabled: bool
-    clicks_blocked: bool
+    clicks_blocked: tuple[Finger, ...]
+    pointing: Sighting
   }
   class CalibrationSession {
-    current_target(): ScreenNorm
-    add_sample(p: ImagePoint, t)
-    finish(): Result[HomographyMapper]
+    target: ScreenNorm
+    progress: float
+    outcome: CalibrationOutcome
+    add(p: ImagePoint | None, t)
   }
   class MetricsRecorder {
     record(t: StageTimings)
@@ -53,9 +55,10 @@ package application {
     result(): FittsResult
   }
   class CalibrationProfile <<valor>> {
-    matrix: ndarray
-    camera_id: str
-    format: CameraFormat
+    corners: tuple[ImagePoint, ...]
+    camera: str
+    size: tuple[int, int]
+    mapper(): Result[HomographyMapper]
   }
   class Settings {
     camera_id: str
@@ -65,8 +68,8 @@ package application {
     mirror: bool
     hotkey: str
     preferred_hand: Handedness
-    bindings: dict[Finger, MouseAction] (v0.2)
-    validated(): Settings
+    clicks: bool
+    bindings: dict[Finger, FingerAction | None]
   }
 }
 class PointerController
@@ -75,12 +78,14 @@ SrClickerApp *-- Tray
 MainWindow *-- PreviewView
 MainWindow --> ControlLoop
 Tray ..> UiSnapshot
-SrClickerApp *-- CalibrationView
+MainWindow *-- CalibrationView
+MainWindow *-- FingersDialog
 SrClickerApp *-- SettingsView
 SrClickerApp *-- TestView
 SrClickerApp o-- ControlLoop
 CalibrationView --> CalibrationSession
 SettingsView --> Settings
+MainWindow --> Settings
 Settings o-- CalibrationProfile
 TestView --> FittsTest
 TestView --> MetricsRecorder
