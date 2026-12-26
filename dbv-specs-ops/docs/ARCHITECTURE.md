@@ -50,16 +50,17 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 
 | Clase | Responsabilidad | Requisitos |
 |---|---|---|
-| `HandObservation` | Los 21 puntos, mano, confianza e instante de captura | REQ-02 |
+| `HandObservation` | Los 21 puntos en la imagen y en 3D, mano y confianza. El instante de captura va aparte, porque también hace falta cuando no hay mano | REQ-02 |
 | `ImagePoint`, `ScreenNorm`, `ScreenPx` | Tres tipos distintos para no mezclar coordenadas de imagen, de pantalla de 0 a 1 y píxeles | REQ-03 |
-| `FingerState` | Qué dedos están levantados, por geometría | REQ-12, REQ-15 |
-| `PointingPose` | Señala si el índice está levantado y corazón y anular recogidos. No mira pulgar ni meñique | REQ-12 |
+| `FingerReader` | De los 21 puntos en 3D a dedos levantados, con margen entre subir y bajar para no parpadear | REQ-12, REQ-15 |
+| `FingerState` | Qué dedos están levantados y si eso es señalar: índice arriba, corazón y anular abajo. No mira pulgar ni meñique | REQ-12, REQ-15 |
 | `GestureInterpreter` *(v0.2)* | De dedos levantados a botones, según lo que elija el usuario; suelta los botones ante cualquier pausa | REQ-15, REQ-18 |
 | `PointerMapper` | Interfaz: de punto de imagen a pantalla | REQ-03 |
 | `ZoneMapper` | Zona rectangular por defecto | REQ-08 |
 | `HomographyMapper` | Zona calibrada con cuatro esquinas; rechaza puntos fuera de su rango válido | REQ-09 |
 | `PointSmoother` | Un `OneEuroFilter` de la librería para cada eje, más una holgura de 8 px que calla el temblor pequeño | REQ-04 |
 | `Reacquisition` | Transición de 150 ms al recuperar la mano | REQ-05 |
+| `HandPresence` | Tres fotogramas seguidos para empezar y 150 ms de margen antes de dar la mano por perdida | REQ-05 |
 | `CursorArbiter` | Compara la posición pedida con la real: es nuestra, la movió el ratón o Windows la bloqueó | REQ-07, R6 |
 | `ControlStateMachine` | Estados y transiciones válidas | REQ-05, REQ-06, REQ-07 |
 | `PointerController` | Reúne lo anterior: recibe una mano y devuelve «mover a» o «no mover» | REQ-03 |
@@ -116,6 +117,9 @@ Reglas:
 - El modelo recibe la imagen **sin espejo**, porque invertirla cambia mano izquierda por derecha. El espejo se aplica al mapear y al dibujar la vista previa, y se guarda por cámara, porque algunas ya entregan la imagen invertida. MediaPipe 1.5 documenta que con la imagen en espejo la mano sale cambiada; se comprueba con Iriun en F0.1.
 - **La homografía solo vale cerca de la zona calibrada.** Lejos de ella el denominador se acerca a cero o cambia de signo y el puntero saltaría al lado opuesto. Si no es válido, o el resultado no es un número finito, no se mueve.
 - **El árbitro admite 3 px de diferencia** entre lo pedido y lo real, porque `SendInput` trabaja de 0 a 65535 y redondea.
+- **Si el píxel no cambia, no se envía nada.** Repetirlo devolvería a su sitio un ratón que se mueve despacio y el usuario no recuperaría el mando.
+- **Confianza baja:** la descarta el propio modelo con sus umbrales, en `MediaPipeHandTracker` (F2). El dominio solo rechaza puntos que no sean números finitos.
+- **Un botón del ratón pulsado también cede el control.** En v0.2 habrá que descontar los clics propios, o el programa se cedería el control a sí mismo.
 - El instante es el de captura, no el de proceso: el filtro lo necesita para calcular bien la velocidad.
 
 ### Errores

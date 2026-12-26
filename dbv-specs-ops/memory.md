@@ -19,6 +19,7 @@
 - **2026-12-26 - Usar lo que existe:** criterio de Dario. Antes de programar una pieza, buscar si MediaPipe, OpenCV o la librería de los autores ya la trae.
 - **2026-12-26 - Clics con pulgar (izquierdo) y meñique (derecho), personalizables:** decisión de Dario para v0.2. Por eso la pose de señalar no mira esos dos dedos.
 - **2026-12-26 - Retardo de la cámara aceptado:** decisión de Dario, riesgo asumido. Iriun por Wi-Fi tarda 220 ms y no hay otra cámara. Se sigue construyendo; RNF-02 a RNF-04 quedan sin evaluar hasta tener una mejor. No se cambian los umbrales.
+- **2026-12-26 - Dominio terminado (F1):** clases en `src/sr_clicker/domain`, con los umbrales medidos en F0. Dos decisiones tras la revisión: no se repite una orden si el píxel no cambia, y mientras Windows bloquea el puntero la transición se reinicia en cada fotograma para no saltar después.
 - **2026-12-26 - Los gestos de clic valen, con reglas y sin entrenar:** pulgar y meñique se distinguen en 8 de 8 intentos. Al hacer clic hay que usar la posición de 0,25 s antes: levantar el dedo desvía el puntero. Detalle en `docs/MEDICIONES.md`, F0.7.
 - **2026-12-26 - Holgura de 8 px tras el One Euro:** con datos de Dario, el filtro solo no bastaba: casi todo el movimiento es deriva lenta de la mano. La holgura quita el temblor pequeño casi sin retraso. El recorrido se estira para seguir llegando a los bordes. Detalle en `docs/MEDICIONES.md`, F0.6.
 - **2026-12-26 - El temblor se afina al final:** decisión de Dario. F0 usa el filtro con valores iniciales y no bloquea por temblor.

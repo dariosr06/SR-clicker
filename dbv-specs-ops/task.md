@@ -4,7 +4,7 @@
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
 * **Estado actual**: F0 en curso. Solo hay scripts de medición en `lab/`.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: F1, el dominio con sus tests.
+* **Próximo paso**: F2, empezando por cámara, modelo y puntero reales (F2.1 a F2.4).
 
 ## Checklist de Tareas
 
@@ -35,4 +35,4 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 > **Última actualización:** 2026-12-26
 > **Punto exacto:** puntero mínimo (`lab/puntero.py`) probado por Dario: funciona. Temblor afinado con sus datos (beta 15, holgura 8 px), aceptado por Dario. El retardo de la cámara, 220 ms, está aceptado hasta tener otra.
 > **Pendiente:** resto de F0.1 (espejo, congelación, mano), F0.4 y la puntería de F0.6.
-> **Próximo paso:** empezar F1 desde `lab/puntero_calculo.py`, que ya ensaya casi todo el dominio. Decidir con Dario si RNF-01 separa deriva y temblor.
+> **Próximo paso:** F2: `lab/puntero.py` y `lab/entrada_windows.py` ya ensayan casi toda la infraestructura. Decidir con Dario si RNF-01 separa deriva y temblor.

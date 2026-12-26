@@ -16,20 +16,34 @@ class ScreenPx <<valor>> {
   x: int
   y: int
 }
-class HandObservation {
+class HandObservation <<valor>> {
   landmarks: tuple[ImagePoint, ...]
+  world: tuple[WorldPoint, ...]
   handedness: Handedness
   confidence: float
-  captured_at: float
   index_tip(): ImagePoint
 }
 enum Handedness {
   Left
   Right
 }
-class PointingPose {
-  thresholds: PoseThresholds
-  is_pointing(fingers): bool
+class WorldPoint <<valor>> {
+  x: float
+  y: float
+  z: float
+}
+class FingerReader {
+  read(hand): FingerState
+  reset()
+}
+class HandPresence {
+  frames_to_start: int
+  grace_s: float
+  update(valid, now): ControlEvent | None
+}
+class CursorReading <<valor>> {
+  position: ScreenPx
+  button_down: bool
 }
 interface PointerMapper {
   map(p: ImagePoint): ScreenNorm | None
@@ -39,18 +53,22 @@ class ZoneMapper {
   mirror: bool
 }
 class HomographyMapper {
-  matrix: ndarray
+  matrix: 3x3
   from_corners(points, targets): Result
-  error_at(p, target): float
+  error_px(p, target, screen): float
 }
 class ActiveZone <<valor>> {
   center: ImagePoint
   width: float
   height: float
+  moved_to(center): ActiveZone
+  resized(w, h): ActiveZone
 }
 class PointSmoother {
+  screen: ScreenSize
   fc_min: float
   beta: float
+  slack_px: float
   filter(p, t): ScreenNorm
   reset()
 }
@@ -61,7 +79,7 @@ class FingerState <<valor>> {
   middle: bool
   ring: bool
   pinky: bool
-  from_hand(hand): FingerState
+  is_pointing(): bool
 }
 class GestureInterpreter <<v0.2>> {
   bindings: dict[Finger, MouseAction]
@@ -70,7 +88,7 @@ class GestureInterpreter <<v0.2>> {
 }
 class ControlStateMachine {
   state: ControlState
-  grace_ms: int
+  hotkey_ready: bool
   on_event(e: ControlEvent): ControlState
 }
 enum ControlState {
@@ -82,10 +100,11 @@ enum ControlState {
   Failed
 }
 class CursorArbiter {
-  last_requested: ScreenPx | None
-  previous: ScreenPx | None
   tolerance_px: int
-  judge(actual, now): CursorVerdict
+  idle_s: float
+  judge(cursor, now): CursorVerdict
+  note_request(before, requested)
+  mouse_idle(now): bool
 }
 enum CursorVerdict {
   Ours
@@ -93,15 +112,14 @@ enum CursorVerdict {
   Blocked
 }
 class Reacquisition {
-  offset: ScreenNorm
-  started_at: float
-  begin(from, to, now)
+  duration_s: float
+  begin(current, target, now)
   apply(p, now): ScreenNorm
 }
 class PointerController {
-  screen: ScreenSize
+  mapper: PointerMapper
+  handle(e: ControlEvent): ControlState
   update(hand, cursor, now): PointerCommand
-  set_mapper(m)
 }
 enum PointerCommand {
   Hold
@@ -113,7 +131,9 @@ PointerMapper <|.. ZoneMapper
 PointerMapper <|.. HomographyMapper
 ZoneMapper *-- ActiveZone
 PointSmoother *-- "2" Lib
-PointingPose ..> FingerState
+HandObservation *-- "21" WorldPoint
+FingerReader ..> HandObservation
+FingerReader ..> FingerState
 GestureInterpreter ..> FingerState
 ControlStateMachine --> ControlState
 CursorArbiter --> CursorVerdict
@@ -121,7 +141,10 @@ PointerController *-- ControlStateMachine
 PointerController *-- PointSmoother
 PointerController *-- CursorArbiter
 PointerController *-- Reacquisition
-PointerController *-- PointingPose
+PointerController *-- FingerReader
+PointerController *-- HandPresence
+CursorArbiter ..> CursorReading
+HandPresence ..> ControlState
 PointerController o-- PointerMapper
 PointerController ..> HandObservation
 PointerController ..> PointerCommand

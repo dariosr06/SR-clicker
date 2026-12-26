@@ -1,0 +1,128 @@
+# =============================================================================
+# SR Clicker — Puntero de Windows controlado con el dedo índice ante una cámara
+# Copyright (c) 2026 Dario
+# Licensed under the GNU GPL v3.0. See LICENSE for details.
+# Built with dbv-specs-ops · https://github.com/davidbuenov/dbv-specs-ops
+# =============================================================================
+"""La mano detectada y qué dedos tiene levantados. @spec REQ-02, REQ-12"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from enum import Enum
+
+from .geometry import ImagePoint, WorldPoint
+
+LANDMARKS = 21
+# Numeración de MediaPipe.
+WRIST, THUMB_TIP, INDEX_TIP, MIDDLE_PIP, MIDDLE_MCP = 0, 4, 8, 10, 9
+PINKY_MCP, PINKY_TIP = 17, 20
+INDEX, MIDDLE, RING = (5, 6, 8), (9, 10, 12), (13, 14, 16)  # nudillo, articulación media y punta
+
+
+class Handedness(Enum):
+    LEFT = "izquierda"
+    RIGHT = "derecha"
+
+
+@dataclass(frozen=True, slots=True)
+class HandObservation:
+    """Una mano en un fotograma. `world` son los mismos 21 puntos en 3D."""
+
+    landmarks: tuple[ImagePoint, ...]
+    world: tuple[WorldPoint, ...]
+    handedness: Handedness
+    confidence: float
+
+    def __post_init__(self) -> None:
+        if len(self.landmarks) != LANDMARKS or len(self.world) != LANDMARKS:
+            raise ValueError(f"Una mano tiene {LANDMARKS} puntos")
+
+    def index_tip(self) -> ImagePoint:
+        return self.landmarks[INDEX_TIP]
+
+    def is_finite(self) -> bool:
+        return all(math.isfinite(v) for p in self.world for v in (p.x, p.y, p.z))
+
+    def distance(self, a: int, b: int) -> float:
+        p, q = self.world[a], self.world[b]
+        return math.dist((p.x, p.y, p.z), (q.x, q.y, q.z))
+
+    def straightness(self, finger: tuple[int, int, int]) -> float:
+        """Ángulo del dedo en grados: 180 es recto. Con puntos repetidos devuelve 180."""
+        a, b, c = (self.distance(i, j) for i, j in zip(finger, (*finger[1:], finger[0])))
+        cosine = (a * a + b * b - c * c) / (2 * a * b) if a * b else -1.0
+        return math.degrees(math.acos(min(1.0, max(-1.0, cosine))))
+
+    def ratio(self, a: int, b: int, c: int, d: int) -> float:
+        """Distancia a-b en proporción a la distancia c-d."""
+        size = self.distance(c, d)
+        return self.distance(a, b) / size if size else 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class FingerState:
+    """Qué dedos están levantados."""
+
+    thumb: bool
+    index: bool
+    middle: bool
+    ring: bool
+    pinky: bool
+
+    def is_pointing(self) -> bool:
+        """Índice arriba, corazón y anular abajo. @spec REQ-12
+
+        No mira pulgar ni meñique: son los clics de v0.2 y cada uno pararía el puntero.
+        """
+        return self.index and not self.middle and not self.ring
+
+
+@dataclass(slots=True)
+class _Switch:
+    """Sube por encima de `up` y baja por debajo de `down`: entre medias no parpadea."""
+
+    down: float
+    up: float
+    initial: bool
+    raised: bool = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.reset()
+
+    def reset(self) -> None:
+        self.raised = self.initial
+
+    def update(self, value: float) -> bool:
+        self.raised = value >= self.down if self.raised else value > self.up
+        return self.raised
+
+
+@dataclass(slots=True)
+class FingerReader:
+    """De los 21 puntos a dedos levantados, en 3D y con margen para no parpadear.
+
+    En 3D porque al señalar a la pantalla el dedo apunta a la cámara y en la imagen parece
+    corto. Umbrales medidos en F0.5 y F0.7 (docs/MEDICIONES.md). Corazón y anular cuentan como
+    levantados mientras no se vean recogidos: ante la duda, no se controla.
+    """
+
+    _thumb: _Switch = field(default_factory=lambda: _Switch(0.45, 0.60, False))
+    _index: _Switch = field(default_factory=lambda: _Switch(125, 145, False))
+    _middle: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
+    _ring: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
+    _pinky: _Switch = field(default_factory=lambda: _Switch(1.20, 1.35, False))
+
+    def reset(self) -> None:
+        for finger in (self._thumb, self._index, self._middle, self._ring, self._pinky):
+            finger.reset()
+
+    def read(self, hand: HandObservation) -> FingerState:
+        return FingerState(
+            thumb=self._thumb.update(hand.ratio(THUMB_TIP, MIDDLE_PIP, WRIST, MIDDLE_MCP)),
+            index=self._index.update(hand.straightness(INDEX)),
+            middle=self._middle.update(hand.straightness(MIDDLE)),
+            ring=self._ring.update(hand.straightness(RING)),
+            pinky=self._pinky.update(hand.ratio(PINKY_TIP, WRIST, PINKY_MCP, WRIST)),
+        )

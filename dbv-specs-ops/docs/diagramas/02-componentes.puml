@@ -15,7 +15,7 @@ package "domain (sin E/S)" {
   [PointerController] as Ctrl
   [PointSmoother] as Filt
   [PointerMapper] as Map
-  [PointingPose] as Pose
+  [FingerReader] as Pose
   [FingerState] as Fin
   [CursorArbiter] as Arb
   [Reacquisition] as Rea
