@@ -18,4 +18,9 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
+- El doble clic ya no exige ir deprisa ni tener el pulso firme: hasta un segundo entre toques.
 - MediaPipe pasa de la 1.5.0 a la 0.10.21, porque la nueva envía estadísticas de uso a Google. Un test vigila que no vuelva a pasar.
+
+### Corregido
+
+- Un clic hecho justo después de otro, en un sitio distinto, caía donde el primero.

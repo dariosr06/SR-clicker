@@ -14,6 +14,7 @@
 ## 🏗️ Log de Decisiones Técnicas (ADR Ligero)
 *Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
 
+- **2026-12-27 - El doble clic se decide por tiempo y distancia al primer toque**, no porque el puntero siga clavado. Dario usa el meñique para el clic izquierdo y una zona pequeña: así fallaban los dobles tranquilos. Dos clics sueltos a menos de 100 px y de 1 s cuentan como doble. Un toque nunca es doble por defecto: abriría lo que solo se quiere seleccionar y pulsaría dos veces los botones; para eso está la acción «Doble clic» de un dedo. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-27 - MediaPipe fijado en la 0.10.21** (Dario). La 1.5.0 se conecta a Google al cerrar el modelo y no se puede apagar; incumplía RNF-08. La 0.10.21 detecta igual y tarda unos 8 ms más. No subir de versión sin pasar `test_no_network.py`. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-26 - Control con el índice y uso en el escritorio:** decisión de Dario. Encaja con los gestos posteriores y es el caso más favorable para la cámara.
 - **2026-12-26 - v0.1 entera en Python:** decisión de Dario, que sustituye a «Python mide, Rust es la aplicación». MediaPipe ya resuelve en Python lo que en Rust habría que reprogramar (palma, recorte y seguimiento). Se acepta más memoria, con límite en RNF-06.
@@ -46,6 +47,7 @@
 - OpenBLAS (NumPy) reserva memoria por núcleo al importarse: fijar `OPENBLAS_NUM_THREADS=1` antes de `import numpy` ahorra unos 350 MB.
 - Al medir con cámara, elegir las zonas de la imagen por su parecido con la señal conocida, no por cuánto cambian: si no, una persona moviéndose falsea el resultado.
 - «No usa la red» hay que comprobarlo mirando las conexiones del proceso: una librería puede conectarse por su cuenta.
+- Medir los gestos con los ajustes reales de Dario (dedo y zona), no con los de fábrica: los umbrales en píxeles dependen del tamaño de la zona.
 - La tecla de pausa no puede depender del hilo de la ventana.
 
 ## 🚫 Rejection Memory (Caminos Descartados)

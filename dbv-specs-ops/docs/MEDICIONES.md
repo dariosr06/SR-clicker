@@ -153,6 +153,22 @@ Aplicación completa con el modelo real, cámara simulada a 27 fps y ratón fals
 - Latencia propia: P95 de 19,1 y 22,0 ms (n=46 y 44), con un límite de 33.
 - Arranque: unos 3 s, la mitad en cargar MediaPipe.
 
+## Doble clic sin prisa (2026-12-27)
+
+Dario no conseguía hacer dobles clics. Sus ajustes explican por qué: tiene el **clic izquierdo en el meñique** y una zona calibrada de un 25 % de la imagen, donde el mismo temblor recorre en pantalla el doble que con la zona de fábrica. Se montaron dobles toques con su grabación de F0.7, repitiendo cada intento y acelerándolo, con una zona de ese tamaño:
+
+| Entre toque y toque | Meñique antes | Meñique ahora | Pulgar antes | Pulgar ahora |
+|---|---|---|---|---|
+| 0,93 s | 10/16 | 16/16 | 8/16 | 14/16 |
+| 0,70 s | 14/16 | 16/16 | 12/16 | 14/16 |
+| 0,47 s | 24/24 | 24/24 | 22/24 | 22/24 |
+| 0,33 s | 32/32 | 32/32 | 32/32 | 32/32 |
+
+- **Causa:** el primer toque se olvidaba en cuanto el puntero se alejaba 60 px. Solo salía bien yendo deprisa.
+- Los fallos que quedan del pulgar son del mismo intento, en el que la mano se abrió entre los dos toques.
+- Los clics sueltos no empeoran: mismos aciertos y mismos clics de más en la grabación completa.
+- **No es una validación:** son toques montados con la misma sesión. Falta que lo pruebe Dario.
+
 ## MediaPipe 0.10.21 en lugar de la 1.5.0 (2026-12-27)
 
 La 1.5.0 abre una conexión a Google al cerrar el modelo (RNF-08). Se comparó con la 0.10.21 usando las mismas imágenes, sin cámara. **Las medidas anteriores de este documento son de la 1.5.0.**

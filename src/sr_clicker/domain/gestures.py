@@ -78,8 +78,9 @@ class GestureInterpreter:
     - Un dedo sin acción no cuenta para nada: puede quedarse levantado sin estorbar.
     - Un dedo no pulsa hasta haberlo visto bajado: empezar a controlar con el pulgar arriba no
       debe hacer clic. Mientras tanto tampoco estorba al otro.
-    - Dos toques seguidos con el puntero aún clavado son un doble clic. Con la mano se tarda más
-      del medio segundo que da Windows.
+    - Dos toques cerca y seguidos son un doble clic, y el segundo cae donde el primero. Con la
+      mano se tarda más del medio segundo que da Windows, y entre toque y toque el índice se
+      mueve: por eso cuenta la distancia al primero y no que el puntero siga clavado.
     """
 
     bindings: Bindings = field(default_factory=lambda: dict(DEFAULT_BINDINGS))
@@ -87,9 +88,13 @@ class GestureInterpreter:
     release_frames: int = 2
     lookback_s: float = 0.25
     drag_px: float = 60.0
-    gesture_s: float = 0.25  # subir o bajar el dedo mueve el índice: aún no es arrastrar
+    gesture_s: float = 0.4  # subir el dedo mueve el índice: aún no es arrastrar
+    lower_s: float = 0.25  # y bajarlo también: aún no es irse a otro sitio
     settle_s: float = 0.7  # quieto tras soltar, para que un doble clic caiga en el mismo sitio
-    tap_s: float = 0.5  # más tiempo pulsado no es un toque, y no puede empezar un doble clic
+    tap_s: float = 0.8  # más tiempo pulsado no es un toque, y no puede empezar un doble clic
+    quick_s: float = 0.5  # tan poco tras soltar, lo que se ha movido es el propio gesto
+    double_s: float = 1.0  # de soltar el primero a pulsar el segundo
+    double_px: float = 100.0  # lo que puede alejarse el dedo entre los dos
     catch_up_s: float = 0.3  # lo que se movió al empezar a arrastrar se recupera poco a poco
     glitch_frames: int = 2  # dejar de señalar tan poco es un error de detección
     _history: deque[tuple[float, ScreenPx]] = field(default_factory=deque, init=False)
@@ -105,7 +110,7 @@ class GestureInterpreter:
     _dragging: bool = field(default=False, init=False)
     _changed_at: float = field(default=-math.inf, init=False)
     _double: bool = field(default=False, init=False)
-    _tapped: bool = field(default=False, init=False)
+    _tap: tuple[float, ScreenPx] | None = field(default=None, init=False)  # último toque: cuándo y dónde
     _pressed_at: float = field(default=-math.inf, init=False)
     _drag_at: float = field(default=-math.inf, init=False)
     _start: ScreenPx | None = field(default=None, init=False)
@@ -131,8 +136,11 @@ class GestureInterpreter:
     def release_all(self, fingers: FingerState | None = None) -> tuple[ButtonAction, ...]:
         """Al pausar, perder la mano, ceder al ratón o fallar algo. Olvida todo lo demás.
 
-        Si se ven los dedos, los bajados quedan listos para pulsar.
+        Si se ven los dedos, los bajados quedan listos para pulsar y un toque recién hecho sigue
+        valiendo: la postura se pierde a ratos y no debe estropear un doble clic.
         """
+        if self._held is not None or fingers is None:
+            self._tap = None
         actions = (ButtonAction(self._held, False),) if self._held else ()
         self._history.clear()
         self._locked = self._raised(fingers) if fingers else set(Finger)
@@ -185,10 +193,13 @@ class GestureInterpreter:
         actions: tuple[ButtonAction, ...] = ()
         if action is not None and self._streak >= self.press_frames:
             twice = action is FingerAction.DOUBLE_CLICK
-            second = self._tapped and self._anchor is not None and action is self._last and not twice
-            self._double = second and not self._double  # el tercer toque empieza otra cuenta
-            if self._anchor is None:
-                self._anchor = self._before(now)
+            here = self._before(now)
+            quick = now - self._changed_at <= self.quick_s
+            if self._anchor is not None and (quick or self._near(self._anchor, here)):
+                here = self._anchor
+            first_at = self._first_tap(here, now) if action is self._last and not twice else None
+            self._double = first_at is not None and not self._double  # el tercero empieza otra cuenta
+            self._anchor = first_at or here
             self._origin, self._dragging, self._changed_at = p, False, now
             self._start, self._pressed_at = p, now
             self._held, self._last, self._streak = action.button, action, 0
@@ -196,13 +207,25 @@ class GestureInterpreter:
             actions = (*first, ButtonAction(action.button, True, self._double))
         return actions
 
+    def _first_tap(self, here: ScreenPx, now: float) -> ScreenPx | None:
+        """Dónde fue el toque anterior, si este puede ser el segundo de un doble clic."""
+        at = None
+        if self._tap is not None and now - self._tap[0] <= self.double_s:
+            before = self._tap[1]
+            at = before if self._near(before, here) else None
+        return at
+
+    def _near(self, a: ScreenPx, b: ScreenPx) -> bool:
+        return math.dist((a.x, a.y), (b.x, b.y)) <= self.double_px
+
     def _holding(self, up: set[Finger], p: ScreenPx, now: float) -> tuple[ButtonAction, ...]:
         self._streak = 0 if self._finger in up else self._streak + 1
         actions: tuple[ButtonAction, ...] = ()
         if len(up) >= 2 or self._streak >= self.release_frames:
             if self._dragging:  # bajar el dedo también desvía el índice
                 self._anchor = self._shifted(self._before(now), now)
-            self._tapped = not self._dragging and now - self._pressed_at <= self.tap_s
+            tapped = not self._dragging and now - self._pressed_at <= self.tap_s
+            self._tap = (now, self._anchor) if tapped and self._anchor is not None else None
             actions = (ButtonAction(self._held, False),) if self._held else ()
             self._origin, self._dragging = p, False
             self._held, self._finger, self._streak = None, None, 0
@@ -211,7 +234,8 @@ class GestureInterpreter:
 
     def _place(self, p: ScreenPx, now: float) -> ScreenPx:
         waited = now - self._changed_at
-        if self._origin is not None and waited <= self.gesture_s:
+        gesture = self.gesture_s if self._held is not None else self.lower_s
+        if self._origin is not None and waited <= gesture:
             self._origin = p
         far = self._origin is not None and math.dist((p.x, p.y), (self._origin.x, self._origin.y)) > self.drag_px
         if self._held is not None and far and not self._dragging:

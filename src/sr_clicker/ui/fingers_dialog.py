@@ -25,7 +25,8 @@ ACTIONS: dict[FingerAction | None, str] = {
 }
 EXPLANATION = (
     "Levantar el dedo hace la acción y mantenerlo levantado sirve para arrastrar. El índice siempre "
-    "mueve el puntero y el anular tiene que estar doblado."
+    "mueve el puntero y el anular tiene que estar doblado. Un dedo con «Doble clic» "
+    "lo hace de una vez, sin dar dos toques."
 )
 MIDDLE_WARNING = "Con el corazón es más fácil que otro gesto, como teclear, parezca que señalas."
 

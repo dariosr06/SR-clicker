@@ -89,15 +89,42 @@ def test_doble_clic_en_el_mismo_pixel(hand) -> None:
     assert desk.doubles == [False, True]
 
 
-@pytest.mark.parametrize(("gap", "double"), [(3, True), (15, True), (30, False)])
+@pytest.mark.parametrize(("gap", "double"), [(3, True), (15, True), (27, True), (40, False)])
 def test_dos_toques_lentos_tambien_son_doble_clic(hand, gap, double) -> None:
-    """Hasta 0,7 s tras soltar; más tarde son dos clics sueltos. @spec REQ-15"""
+    """Hasta 1 s tras soltar; más tarde son dos clics sueltos. @spec REQ-15"""
     desk = Desk()
     desk.show(hand(), 20)
     for _ in range(2):
         desk.show(hand(**THUMB), 5)
         desk.show(hand(), gap)
     assert desk.doubles == [False, double]
+
+
+@pytest.mark.parametrize(("away", "double"), [(0.02, True), (0.04, True), (0.08, False)])
+def test_entre_dos_toques_el_indice_puede_moverse_un_poco(hand, away, double) -> None:
+    """Media zona son 960 px: 0,02 son 77 px, que ya sueltan el puntero. Con una zona pequeña es un
+    temblor normal. Lejos son dos clics, cada uno en su sitio. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 5)
+    desk.show(hand(0.5 + away, 0.5), 8)
+    desk.show(hand(0.5 + away * (0.5 if double else 1), 0.5), 12)
+    desk.show(hand(0.5 + away * (0.5 if double else 1), 0.5, **THUMB), 5)
+    first, second = (place for _, pressed, place in desk.log if pressed)
+    assert desk.doubles == [False, double]
+    assert (first == second) is double
+
+
+def test_perder_la_postura_un_instante_no_estropea_el_doble_clic(hand) -> None:
+    """@spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(**THUMB), 5)
+    desk.show(hand(), 3)
+    desk.show(hand(ring=170), 7)
+    desk.show(hand(), 6)
+    desk.show(hand(**THUMB), 5)
+    assert desk.doubles == [False, True]
 
 
 def test_el_tercer_toque_no_es_otro_doble_clic_ni_lo_es_otro_boton(hand) -> None:
@@ -333,3 +360,29 @@ def test_un_dedo_sin_accion_puede_quedarse_levantado(hand) -> None:
     assert desk.controller.gestures.blocked == ()
     desk.show(hand(**THUMB, **PINKY), 5)
     assert desk.buttons() == [(LEFT, True)]
+
+
+def test_un_clic_en_otro_sitio_no_cae_donde_el_anterior(hand) -> None:
+    """Tras un clic el puntero sigue clavado un momento, pero el dedo ya apunta a otro sitio. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(0.5, 0.5), 20)
+    desk.show(hand(0.5, 0.5, **THUMB), 5)
+    desk.show(hand(0.5, 0.5), 2)
+    desk.show(hand(0.4, 0.5), 16)
+    desk.show(hand(0.4, 0.5, **THUMB), 5)
+    first, second = (place for _, pressed, place in desk.log if pressed)
+    assert second.x - first.x > 300
+    assert desk.doubles == [False, False]
+
+
+def test_con_la_mano_temblando_se_puede_hacer_doble_clic_sin_prisa(hand) -> None:
+    """El meñique de Dario con su zona calibrada: entre toque y toque el índice vaga unos 90 px. @spec REQ-15"""
+    desk = Desk(bindings={Finger.PINKY: FingerAction.LEFT_CLICK})
+    desk.show(hand(), 20)
+    desk.show(hand(**PINKY), 18)
+    for shift in (0.01, 0.02, 0.024, 0.02, 0.01):
+        desk.show(hand(0.5 + shift, 0.5), 4)
+    desk.show(hand(0.505, 0.5, **PINKY), 10)
+    desk.show(hand(), 5)
+    assert desk.doubles == [False, True]
+    assert len({place for *_, place in desk.log}) == 1

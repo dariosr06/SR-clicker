@@ -181,7 +181,7 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - **El clic se coloca donde estaba el puntero 0,25 s antes** de confirmarse, porque levantar el dedo lo desvía. Hace falta un historial corto de posiciones.
 - **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Cada dedo queda bloqueado hasta que se baje, y mientras no estorba al otro.
 - **Clavado mientras se pulsa:** el puntero no sigue al dedo hasta que se aleja 60 px; entonces arrastra. Los primeros 0,25 s no cuentan, porque el propio gesto da un tirón. Así un clic normal no se convierte en un arrastre.
-- **Doble clic:** dos toques breves (menos de 0,5 s pulsado) con el puntero aún clavado (0,7 s tras soltar). Windows solo da medio segundo; si ya pasó, se envía un clic de más pegado al segundo. Se descartó ampliar el tiempo de Windows porque cambia un ajuste del sistema. Coste: dos clics sueltos en el mismo sitio y muy seguidos pueden contar como tres.
+- **Doble clic:** dos toques (hasta 0,8 s pulsado) separados por 1 s como mucho y a menos de 100 px; el segundo cae donde el primero. En el primer medio segundo no se mira la distancia, porque lo que se mueve es el propio gesto. También se puede dar a un dedo la acción «Doble clic», que lo hace de una vez. Windows solo da medio segundo; si ya pasó, se envía un clic de más pegado al segundo. Se descartó ampliar el tiempo de Windows porque cambia un ajuste del sistema. Coste: dos clics sueltos en el mismo sitio y muy seguidos pueden contar como tres.
 - **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La acción de cada dedo se elige en `FingersDialog` (REQ-18).
 
 ## 🔗 Integraciones externas
