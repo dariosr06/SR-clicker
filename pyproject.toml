@@ -19,7 +19,7 @@ license-files = ["LICENSE"]
 authors = [{ name = "Dario" }]
 requires-python = ">=3.12"
 dependencies = [
-    "mediapipe==1.5.0",       # trae numpy y opencv-contrib-python
+    "mediapipe==0.10.21",  # la última comprobada que no envía estadísticas a Google (RNF-08)
     "OneEuroFilter==0.2.1",
     "PySide6-Essentials==6.12.1",  # LGPL: se usa sin modificar
 ]

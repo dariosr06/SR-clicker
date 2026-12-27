@@ -94,7 +94,7 @@ Los umbrales de RNF-01 a RNF-07 son **propuestas**, orientadas por las fuentes d
 - [ ] **RNF-05 · Latencia propia:** desde que llega el fotograma hasta que se mueve el puntero, P95 ≤ 33 ms. Es la parte que depende de nosotros; por encima de eso se pierden fotogramas a 30 fps.
 - [ ] **RNF-06 · Recursos:** memoria de 300 MB como objetivo y 500 MB como límite, y ≤ 25 % de CPU total con el control activo. El PC tiene 8 GB. En pausa no se ejecuta el modelo. Superar el límite obliga a aligerar la ventana o a reconsiderar Rust.
 - [ ] **RNF-07 · Estabilidad de ejecución:** 60 minutos sin cierres ni crecimiento continuo de memoria.
-- [ ] **RNF-08 · Privacidad:** las imágenes se procesan en memoria; no se guardan ni salen del equipo. La aplicación no usa la red. Grabar para pruebas exige una acción expresa y queda en una carpeta ignorada por git.
+- [ ] **RNF-08 · Privacidad:** las imágenes se procesan en memoria; no se guardan ni salen del equipo. La aplicación no usa la red, ni ella ni sus librerías; lo vigila `tests/infrastructure/test_no_network.py`. Grabar para pruebas exige una acción expresa y queda en una carpeta ignorada por git.
 - [ ] **RNF-09 · Control del usuario:** ningún fallo puede dejar el puntero secuestrado. Ante un error, el control pasa a pausa.
 - [ ] **RNF-10 · Permisos mínimos:** funciona sin permisos de administrador.
 - [ ] **RNF-11 · Ergonomía:** la zona activa por defecto permite usarlo con el codo apoyado y la mano por debajo del hombro.
@@ -123,6 +123,7 @@ Los umbrales de RNF-01 a RNF-07 son **propuestas**, orientadas por las fuentes d
 | R5 | Python gasta más memoria que Rust | El PC va justo con 8 GB | Medirla en F0 y al añadir la ventana; límite en RNF-06 |
 | R6 | Sin admin, Windows ignora la entrada en ventanas elevadas **y no avisa** | Parece un fallo del programa | Comparar la posición pedida con la real y avisar |
 | R7 | Privacidad: cámara encendida | Pérdida de confianza | RNF-08 y estado siempre visible |
+| R9 | MediaPipe se queda en la 0.10.21, que ya no recibe correcciones: desde alguna versión posterior envía estadísticas a Google sin poder apagarlo | Fallos sin arreglar; atados a Python 3.12 | Test de red en cada cambio de versión. Si hiciera falta una nueva: compilarla sin ese componente o avisar y pedir consentimiento |
 | R8 | El meñique arrastra al anular al levantarse, y el pulgar relajado tiende a separarse | Clics falsos o cortes del control en v0.2 | Medirlo en F0.7 con una grabación corta, antes de fijar los gestos |
 
 ## ❓ 8. Preguntas abiertas

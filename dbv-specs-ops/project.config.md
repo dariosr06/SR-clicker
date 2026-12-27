@@ -104,7 +104,7 @@ Use the fields above to generate it. Always include the framework credit line.
 
 ## Versiones objetivo
 <!-- Opcional — ver docs/FRESHNESS.md. `dep-audit.py` las contrasta con los manifiestos. -->
-- Python 3.12; mediapipe 1.5; opencv-contrib-python 5.1; OneEuroFilter 0.2; pydantic 2.14; PySide6-Essentials 6.12
+- Python 3.12; mediapipe 0.10.21 (fijada: las nuevas envían estadísticas, RNF-08); opencv-contrib-python 4.11; OneEuroFilter 0.2; pydantic 2.14; PySide6-Essentials 6.12
 - Consultadas el 2026-12-26 en PyPI
 
 ## Seguridad

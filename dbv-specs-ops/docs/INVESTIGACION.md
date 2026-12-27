@@ -17,7 +17,7 @@ MediaPipe trabaja en dos pasos: un detector busca la palma en una imagen de 192�
 
 | Opción | Licencia | Veredicto |
 |---|---|---|
-| **MediaPipe Hand Landmarker** ([1.5.0, 18-12-2026](https://pypi.org/project/mediapipe/)) | Apache 2.0 | **Elegido.** Mantenido, ligero y pensado para tiempo real |
+| **MediaPipe Hand Landmarker** ([0.10.21](https://pypi.org/project/mediapipe/0.10.21/)) | Apache 2.0 | **Elegido.** Ligero y pensado para tiempo real |
 | [RTMPose / RTMDet mano](https://github.com/Tau-J/rtmlib) | Apache 2.0 el código | Plan B. Sin latencia de CPU publicada y dudas sobre la licencia de sus datos |
 | [YOLO pose](https://github.com/ultralytics/ultralytics) | AGPL-3.0 o de pago | Descartado: incompatible con publicar en MIT, y habría que entrenarlo |
 | [WiLoR](https://github.com/rolpotamias/WiLoR), [HaMeR](https://github.com/geopavlakos/hamer) | WiLoR, no comercial y sin derivados; HaMeR, sin confirmar | Descartados: reconstruyen la mano en 3D y están pensados para GPU |
@@ -120,8 +120,8 @@ La idea no es nueva. Lo que puede distinguir a SR Clicker es medir la calidad de
 
 | Necesidad | Pieza | Nota |
 |---|---|---|
-| Mano y seguimiento | [`mediapipe`](https://pypi.org/project/mediapipe/) 1.5.0, Apache 2.0 | Su [modo en directo](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker) descarta fotogramas si va ocupado: no hace falta programar esa parte |
-| Cámara y homografía | OpenCV 5.1, Apache 2.0 | `mediapipe` ya lo instala |
+| Mano y seguimiento | [`mediapipe`](https://pypi.org/project/mediapipe/0.10.21/) 0.10.21, Apache 2.0 | No la última: las nuevas [envían estadísticas a Google](https://github.com/google-ai-edge/mediapipe/issues/6291). Su [modo en directo](https://developers.google.com/edge/mediapipe/solutions/vision/hand_landmarker) descarta fotogramas si va ocupado: no hace falta programar esa parte |
+| Cámara y homografía | OpenCV 4.11, Apache 2.0 | `mediapipe` ya lo instala |
 | Suavizado | [`OneEuroFilter`](https://pypi.org/project/OneEuroFilter/) 0.2.1, BSD | De los autores del filtro |
 | Validar ajustes | `pydantic` 2.14, MIT | — |
 | Ventana y bandeja | `PySide6-Essentials` 6.12, LGPL | Propuesta. Descarga de 82 MB. Tkinter, incluido en Python, es la alternativa si la memoria no alcanza |

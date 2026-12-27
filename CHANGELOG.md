@@ -15,3 +15,7 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 - Doble clic aunque se tarde casi un segundo, y registro numérico de cada sesión para ver por qué falla un clic.
 - Clic izquierdo con el pulgar y derecho con el meñique, con arrastre, en el puntero de prueba.
 - Scripts de medida y puntero de prueba en `lab/`.
+
+### Cambiado
+
+- MediaPipe pasa de la 1.5.0 a la 0.10.21, porque la nueva envía estadísticas de uso a Google. Un test vigila que no vuelva a pasar.

@@ -28,7 +28,7 @@ Con Python 3.12 en Windows, desde la carpeta del proyecto:
 
 ```powershell
 py -3.12 -m venv .venv
-.venv\Scripts\pip install mediapipe==1.5.0 OneEuroFilter==0.2.1 PySide6-Essentials==6.12.1
+.venv\Scripts\pip install mediapipe==0.10.21 OneEuroFilter==0.2.1 PySide6-Essentials==6.12.1
 .venv\Scripts\python models\descargar.py
 .venv\Scripts\pythonw abrir.pyw
 ```

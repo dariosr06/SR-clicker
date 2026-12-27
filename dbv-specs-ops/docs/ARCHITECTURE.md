@@ -133,7 +133,7 @@ Reglas:
 
 ### Privacidad y seguridad
 
-La aplicación no abre conexiones de red. El modelo se descarga al preparar el proyecto, con un script que comprueba su huella SHA-256. No pide permisos de administrador.
+La aplicación no abre conexiones de red. Por eso `mediapipe` está fijado en la 0.10.21: la 1.5.0 envía estadísticas de uso a Google al cerrar el modelo, y no ofrece cómo apagarlo. `test_no_network.py` falla si una versión trae ese componente o se conecta. El modelo se descarga al preparar el proyecto, con un script que comprueba su huella SHA-256. No pide permisos de administrador.
 
 ## ⏱ Presupuesto de latencia
 

@@ -153,6 +153,22 @@ Aplicación completa con el modelo real, cámara simulada a 27 fps y ratón fals
 - Latencia propia: P95 de 19,1 y 22,0 ms (n=46 y 44), con un límite de 33.
 - Arranque: unos 3 s, la mitad en cargar MediaPipe.
 
+## MediaPipe 0.10.21 en lugar de la 1.5.0 (2026-12-27)
+
+La 1.5.0 abre una conexión a Google al cerrar el modelo (RNF-08). Se comparó con la 0.10.21 usando las mismas imágenes, sin cámara. **Las medidas anteriores de este documento son de la 1.5.0.**
+
+| | 1.5.0 | 0.10.21 |
+|---|---|---|
+| Conexiones, dos sesiones de 15 s | 1 | **0** |
+| Mano encontrada, 480 imágenes de 5 fotos | 408 | 408, las mismas |
+| Aplicación completa, latencia propia: mediana / P95 | 13 / 16–18 ms | 21–24 / 23–28 ms |
+| CPU de la aplicación | 8 % | 13–14 % |
+
+- La punta del índice cambia 0,11 px de mediana y 1,25 como mucho, a 1280×720. Los dedos levantados coinciden en todas.
+- Memoria de la aplicación con la 0.10.21: 233–251 MB (objetivo 300).
+- **Queda menos margen:** el límite de RNF-05 es un P95 de 33 ms. Falta medirlo con Iriun en marcha, que también gasta procesador.
+- OpenCV baja de la 5.1 a la 4.11: hay que comprobar que abre la cámara igual.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

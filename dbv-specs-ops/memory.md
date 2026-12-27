@@ -14,6 +14,7 @@
 ## 🏗️ Log de Decisiones Técnicas (ADR Ligero)
 *Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
 
+- **2026-12-27 - MediaPipe fijado en la 0.10.21** (Dario). La 1.5.0 se conecta a Google al cerrar el modelo y no se puede apagar; incumplía RNF-08. La 0.10.21 detecta igual y tarda unos 8 ms más. No subir de versión sin pasar `test_no_network.py`. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-26 - Control con el índice y uso en el escritorio:** decisión de Dario. Encaja con los gestos posteriores y es el caso más favorable para la cámara.
 - **2026-12-26 - v0.1 entera en Python:** decisión de Dario, que sustituye a «Python mide, Rust es la aplicación». MediaPipe ya resuelve en Python lo que en Rust habría que reprogramar (palma, recorte y seguimiento). Se acepta más memoria, con límite en RNF-06.
 - **2026-12-26 - Usar lo que existe:** criterio de Dario. Antes de programar una pieza, buscar si MediaPipe, OpenCV o la librería de los autores ya la trae.
@@ -44,6 +45,7 @@
 - El retardo de un filtro no aparece en los tiempos de cómputo: hay que sumarlo aparte al presupuesto de latencia.
 - OpenBLAS (NumPy) reserva memoria por núcleo al importarse: fijar `OPENBLAS_NUM_THREADS=1` antes de `import numpy` ahorra unos 350 MB.
 - Al medir con cámara, elegir las zonas de la imagen por su parecido con la señal conocida, no por cuánto cambian: si no, una persona moviéndose falsea el resultado.
+- «No usa la red» hay que comprobarlo mirando las conexiones del proceso: una librería puede conectarse por su cuenta.
 - La tecla de pausa no puede depender del hilo de la ventana.
 
 ## 🚫 Rejection Memory (Caminos Descartados)
@@ -54,6 +56,7 @@
 - **REJECTED-03** (2026-12-26) · Ámbito: cámara, solo si se retoma Rust — Intento: `opencv-rust` → Motivo: obliga a instalar OpenCV y LLVM → En su lugar: `nokhwa`.
 - **REJECTED-04** (2026-12-26) · Ámbito: lenguaje de v0.1 — Intento: aplicación en Rust → Motivo: sin MediaPipe oficial hay que reprogramar la detección, y no acelera el modelo → En su lugar: Python. Se reabre si se supera el límite de memoria de RNF-06 o si el retardo viene de Python.
 - **REJECTED-05** (2026-12-26) · Ámbito: tecla global — Intento: `pynput` → Motivo: su gancho ve todas las pulsaciones → En su lugar: `RegisterHotKey`.
+- **REJECTED-06** (2026-12-27) · Ámbito: modelo — Intento: `mediapipe` 1.5.0 → Motivo: envía estadísticas a Google (`clearcut`) sin opción para apagarlo → En su lugar: 0.10.21. Se reabre si Google añade la opción o si se compila sin ese componente.
 
 ## 🗺️ Mapa de Relaciones
 *Breve descripción de cómo interactúan los módulos actuales para ayudar a la IA a navegar el código.*

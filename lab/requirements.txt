@@ -1,4 +1,4 @@
-mediapipe==1.5.0
+mediapipe==0.10.21
 OneEuroFilter==0.2.1
 psutil==7.2.2
 pytest==9.2.0

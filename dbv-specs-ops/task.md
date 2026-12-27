@@ -26,6 +26,7 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 
 ## Deuda Técnica
 
+- MediaPipe está fijado en la 0.10.21 (RNF-08, R9). Falta comprobar con cámara la latencia propia y que OpenCV 4.11 abre Iriun igual. Para la tienda, dejar fuera del paquete `jax` y `scipy`: la aplicación no los carga al arrancar.
 - La calibración reconoce su cámara por el número y el tamaño de imagen, no por el nombre: otra cámara igual en el mismo puesto pasaría por la misma. Se arregla en F2.7, al elegir cámara por nombre (REQ-09).
 - `dbv-specs-ops/memory.archive.md` y `dbv-specs-ops/tasks/` describen el propio framework, no este proyecto. Se pueden borrar si Dario quiere.
 
