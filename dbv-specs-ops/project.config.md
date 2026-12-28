@@ -10,7 +10,7 @@
 - **Name:** SR Clicker
 - **Description:** Puntero de Windows controlado con el dedo índice ante una cámara
 - **Author / Company:** Dario
-- **License:** MIT
+- **License:** GPL-3.0
 - **Languages:** Python. Documentación en español
 - **Technologies / Stack:** Python 3.12, mediapipe, OpenCV, OneEuroFilter, pydantic, PySide6-Essentials, SendInput y RegisterHotKey con ctypes; pytest
 - **Agent Readiness (Web):** Not Applicable

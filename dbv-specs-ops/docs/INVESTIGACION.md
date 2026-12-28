@@ -19,7 +19,7 @@ MediaPipe trabaja en dos pasos: un detector busca la palma en una imagen de 192�
 |---|---|---|
 | **MediaPipe Hand Landmarker** ([0.10.21](https://pypi.org/project/mediapipe/0.10.21/)) | Apache 2.0 | **Elegido.** Ligero y pensado para tiempo real |
 | [RTMPose / RTMDet mano](https://github.com/Tau-J/rtmlib) | Apache 2.0 el código | Plan B. Sin latencia de CPU publicada y dudas sobre la licencia de sus datos |
-| [YOLO pose](https://github.com/ultralytics/ultralytics) | AGPL-3.0 o de pago | Descartado: incompatible con publicar en MIT, y habría que entrenarlo |
+| [YOLO pose](https://github.com/ultralytics/ultralytics) | AGPL-3.0 o de pago | Descartado: obligaba a publicar con su misma licencia (AGPL), y habría que entrenarlo |
 | [WiLoR](https://github.com/rolpotamias/WiLoR), [HaMeR](https://github.com/geopavlakos/hamer) | WiLoR, no comercial y sin derivados; HaMeR, sin confirmar | Descartados: reconstruyen la mano en 3D y están pensados para GPU |
 
 **Límites que declara su ficha:** no está pensado para guantes, objetos en la mano ni joyas; no se probó con poca luz ni con desenfoque; el error crece hacia las puntas de los dedos; se entrenó sobre todo con cámaras de móvil; y el error varía algo según el tono de piel. No declara distancia máxima.

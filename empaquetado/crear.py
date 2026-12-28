@@ -33,6 +33,10 @@ LIBRARIES = (
     "PySide6_Essentials", "shiboken6", "mediapipe", "opencv-contrib-python", "numpy", "OneEuroFilter", "protobuf",
     "absl-py", "attrs", "flatbuffers", "pyinstaller",
 )  # fmt: skip
+OWN = """SR Clicker
+Copyright (c) 2026 Dario
+Licencia: GPL-3.0 (el texto está al final). Se ofrece sin ninguna garantía.
+Código: https://github.com/dariosr06engineering-eng/sr-clicker"""
 QT = """Qt 6 y PySide6 (Qt for Python), de The Qt Company, se usan sin modificar con la licencia LGPL 3.0, que
 está más abajo. Su código: https://download.qt.io/official_releases/ y https://code.qt.io/pyside/
 Puedes cambiarlos por tu propia versión: el código de SR Clicker es público y se vuelve a crear con otra
@@ -70,7 +74,7 @@ def license_texts(library: Distribution) -> list[str]:
 def write_licenses(place: Path) -> None:
     """Un solo fichero con los avisos de todo lo que se reparte. @spec RNF-14"""
     python = Path(sys.base_prefix) / "LICENSE.txt"
-    parts = ["SR Clicker\n\n" + (ROOT / "LICENSE").read_text(encoding="utf-8"), f"Qt y PySide6\n\n{QT}"]
+    parts = [OWN, f"Qt y PySide6\n\n{QT}"]
     parts.append(f"Python {sys.version.split()[0]}\n\n{python.read_text(encoding='utf-8')}")
     for name in LIBRARIES:
         library = distribution(name)

@@ -55,4 +55,4 @@ Para usar otra versión de Qt, instálala en el entorno antes de crear el progra
 
 ## Licencia
 
-[GPL-3.0](LICENSE). Usa Qt y PySide6 con licencia LGPL 3.0, sin modificar, y MediaPipe y OpenCV con licencia Apache 2.0. Desarrollado con [dbv-specs-ops](https://github.com/davidbuenov/dbv-specs-ops), de David Bueno Vallejo.
+[GPL-3.0](LICENSE): puedes usarlo y modificarlo, y si repartes tu versión tienes que publicar su código con la misma licencia. Usa Qt y PySide6 con licencia LGPL 3.0, sin modificar, y MediaPipe y OpenCV con licencia Apache 2.0. Desarrollado con [dbv-specs-ops](https://github.com/davidbuenov/dbv-specs-ops), de David Bueno Vallejo; su carpeta `dbv-specs-ops/` conserva su [licencia MIT](dbv-specs-ops/LICENSE).

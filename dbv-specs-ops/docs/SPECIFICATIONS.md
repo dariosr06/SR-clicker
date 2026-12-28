@@ -105,7 +105,7 @@ Los umbrales de RNF-01 a RNF-07 son **propuestas**, orientadas por las fuentes d
 - [ ] **RNF-11 · Ergonomía:** la zona activa por defecto permite usarlo con el codo apoyado y la mano por debajo del hombro.
 - [ ] **RNF-12 · Accesibilidad de la interfaz:** manejable con teclado, contraste WCAG 2.2 AA y estados con texto.
 - [ ] **RNF-13 · Mantenibilidad:** el cálculo del puntero se prueba sin cámara, sin modelo y sin mover el ratón real.
-- [ ] **RNF-14 · Licencias:** solo dependencias y pesos compatibles con publicar en MIT, con sus avisos.
+- [ ] **RNF-14 · Licencias:** solo dependencias y pesos compatibles con publicar en GPL-3.0, con sus avisos.
 
 ## 🚫 6. Fuera de alcance en v0.1
 

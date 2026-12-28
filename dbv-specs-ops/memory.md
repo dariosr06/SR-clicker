@@ -14,6 +14,7 @@
 ## 🏗️ Log de Decisiones Técnicas (ADR Ligero)
 *Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
 
+- **2026-12-29 - Licencia GPL-3.0 en vez de MIT** (Dario). El código es público para el portfolio y quien reparta una copia tiene que publicar la suya. `dbv-specs-ops/` es de David Bueno y sigue en MIT.
 - **2026-12-28 - Microsoft Store con MSIX, PyInstaller y repositorio público** (Dario). El MSIX lo firma Microsoft; un EXE exigiría un certificado de pago. El código público sirve también para cumplir la LGPL de Qt. La versión sale de `sr_clicker.__version__`; la identidad, de `empaquetado/identidad.json`.
 - **2026-12-27 - El doble clic se decide por tiempo y distancia al primer toque**, no porque el puntero siga clavado. Dario usa el meñique para el clic izquierdo y una zona pequeña: así fallaban los dobles tranquilos. Dos clics sueltos a menos de 100 px y de 1 s cuentan como doble. Un toque nunca es doble por defecto: abriría lo que solo se quiere seleccionar y pulsaría dos veces los botones; para eso está la acción «Doble clic» de un dedo. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-28 - Segundo rediseño: la cámara a toda la ventana con las líneas de la mano** (Dario lo eligió entre tres bocetos). Neutros y un solo verde, letra e iconos de Windows. Las explicaciones van en «Cómo se usa», no repartidas. Criterio en `docs/DESIGN.md`.

@@ -30,6 +30,7 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
+- La licencia es GPL-3.0.
 - Aplicación rediseñada: la cámara ocupa toda la ventana, con una barra abajo y los ajustes en un panel.
 - La calibración se une al nombre de la cámara. Las guardadas antes valen para la primera de la lista.
 - El doble clic ya no exige ir deprisa ni tener el pulso firme: hasta un segundo entre toques.
