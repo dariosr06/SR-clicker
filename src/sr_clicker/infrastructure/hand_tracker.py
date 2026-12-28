@@ -8,10 +8,18 @@
 
 from __future__ import annotations
 
+import sys
 import threading
 from pathlib import Path
+from types import ModuleType
 
 import cv2
+
+# MediaPipe los importa para dibujar gráficas y grabar sonido, que aquí no se usan. Con unos vacíos
+# carga en medio segundo en vez de dos, y no hay que repartir otras diez librerías. @spec RNF-06
+for _unused in ("matplotlib", "matplotlib.pyplot", "sounddevice"):
+    sys.modules.setdefault(_unused, ModuleType(_unused))
+
 import mediapipe as mp
 from mediapipe.tasks.python import BaseOptions, vision
 
@@ -20,8 +28,8 @@ from ..domain.geometry import ImagePoint, WorldPoint
 from ..domain.hand import Handedness, HandObservation
 from ..domain.result import Err, Ok, Result
 
-NO_MODEL = "Falta el modelo de la mano. Descárgalo con: python models/descargar.py"
-BAD_MODEL = "No se puede cargar el modelo de la mano. Vuelve a descargarlo con models/descargar.py"
+NO_MODEL = "Falta el modelo de la mano. Vuelve a instalar SR Clicker."
+BAD_MODEL = "No se puede cargar el modelo de la mano. Vuelve a instalar SR Clicker."
 # Lo que lanza MediaPipe según su código de error; TimeoutError y FileNotFoundError son OSError.
 _MEDIAPIPE_ERRORS = (OSError, ValueError, RuntimeError, IndexError)
 REJECTED = "El modelo de la mano ha rechazado la imagen. Vuelve a activar para reintentarlo."

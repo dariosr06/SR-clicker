@@ -6,6 +6,9 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Añadido
 
+- Programa y paquete MSIX para la Microsoft Store (`empaquetado/crear.py`), con las licencias de todo lo que incluye.
+- En Ajustes: versión, licencias y política de privacidad.
+- Abrirla cuando ya está abierta enseña su ventana en vez de fallar por la tecla F8.
 - Tema claro, oscuro o el del PC.
 - Pantalla de inicio: se elige la cámara por su nombre y se pulsa «Empezar». Hasta entonces está apagada.
 - «Cómo se usa»: una página con todos los gestos y lo que hacen con tus ajustes.
@@ -34,6 +37,7 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Corregido
 
+- Abre antes y gasta unos 28 MB menos: ya no carga librerías de MediaPipe que no usa.
 - El meñique se reconoce sin estirarlo del todo.
 - El corazón se reconoce sin estirarlo del todo, y levantarlo ya no se confunde con levantar también el pulgar.
 - Un clic hecho justo después de otro, en un sitio distinto, caía donde el primero.

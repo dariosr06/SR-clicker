@@ -14,6 +14,7 @@
 ## 🏗️ Log de Decisiones Técnicas (ADR Ligero)
 *Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
 
+- **2026-12-28 - Microsoft Store con MSIX, PyInstaller y repositorio público** (Dario). El MSIX lo firma Microsoft; un EXE exigiría un certificado de pago. El código público sirve también para cumplir la LGPL de Qt. La versión sale de `sr_clicker.__version__`; la identidad, de `empaquetado/identidad.json`.
 - **2026-12-27 - El doble clic se decide por tiempo y distancia al primer toque**, no porque el puntero siga clavado. Dario usa el meñique para el clic izquierdo y una zona pequeña: así fallaban los dobles tranquilos. Dos clics sueltos a menos de 100 px y de 1 s cuentan como doble. Un toque nunca es doble por defecto: abriría lo que solo se quiere seleccionar y pulsaría dos veces los botones; para eso está la acción «Doble clic» de un dedo. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-28 - Segundo rediseño: la cámara a toda la ventana con las líneas de la mano** (Dario lo eligió entre tres bocetos). Neutros y un solo verde, letra e iconos de Windows. Las explicaciones van en «Cómo se usa», no repartidas. Criterio en `docs/DESIGN.md`.
 - **2026-12-28 - Cámara por nombre y pantalla de inicio** (petición de Dario). El número de OpenCV cambia al conectar otra: se guarda el nombre y se busca cada vez que se abre. Nada enciende la cámara antes de «Empezar».
@@ -58,7 +59,9 @@
 - En las grabaciones de `lab/`, `t` vuelve a cero en cada fase: hay que acumularlo antes de reproducirlas con tiempos reales.
 - Qt guarda los altos de los textos antes de aplicarles la letra: en una página que se enseña por primera vez hay que recalcularlos, o se cortan.
 - Una lista o un deslizador de Qt cambia de valor con la rueda aunque no tenga el foco, y el puño manda ruedas: usar `Choice` y `Slider` de `ui/widgets.py`.
+- MediaPipe importa `matplotlib` y `sounddevice` sin usarlos aquí: `hand_tracker.py` pone unos vacíos antes. Carga en 0,5 s en vez de 2 y ahorra 28 MB (medido el 2026-12-28).
 - La tecla de pausa no puede depender del hilo de la ventana.
+- PyInstaller encuentra solo lo que MediaPipe necesita para las manos, pero tarda unos minutos: lanzarlo en segundo plano. El programa se comprueba con `--comprobar`, no solo mirando que se cree.
 
 ## 🚫 Rejection Memory (Caminos Descartados)
 *Enfoques probados o evaluados y descartados (una arquitectura que no superó el Architect Review, un arreglo o un refactor que hubo que revertir). La IA la lee antes de proponer un enfoque en `/plan`, `/test`, `/code-simplify` y `/maintain` para no repetirlos. Es evidencia, no una orden: si el contexto cambia, se reabre explicándolo. El número es el máximo + 1 y nunca se reutiliza; una entrada que deja de aplicar se tacha y se anota por qué. Formato: `- **REJECTED-NN** (AAAA-MM-DD) · Ámbito: <dónde aplica> — Intento: <qué se probó> → Motivo: <evidencia del fallo> → En su lugar: <alternativa>`.*

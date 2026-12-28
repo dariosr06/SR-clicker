@@ -34,7 +34,7 @@ sr-clicker/
 ├── src/sr_clicker/
 │   ├── domain/           # Cálculo del puntero. Sin cámara, modelo ni Windows
 │   ├── application/      # Bucle de control, calibración, métricas y puertos
-│   ├── infrastructure/   # OpenCV, MediaPipe, SendInput, JSON y tecla
+│   ├── infrastructure/   # OpenCV, MediaPipe, SendInput, JSON, tecla y rutas del paquete
 │   └── ui/               # Ventana
 ├── tests/                # Con grabaciones y puntero falso
 └── dbv-specs-ops/

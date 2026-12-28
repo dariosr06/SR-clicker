@@ -24,6 +24,7 @@ from sr_clicker.domain.hand import Handedness
 from sr_clicker.domain.mapping import HomographyMapper, ZoneMapper
 from sr_clicker.infrastructure import windows_input as win
 from sr_clicker.ui import app as app_module
+from sr_clicker.ui import licenses, panels
 from sr_clicker.ui.main_window import OTHER_CAMERA, MainWindow
 from sr_clicker.ui.texts import ACTIONS, advice
 
@@ -306,3 +307,19 @@ def test_invertir_el_puno(bench, closed) -> None:
     panel.reset.click()
     assert panel.invert.isEnabled() and window.settings.clicks and not window.settings.scroll_inverted
     assert scrolled() > 0
+
+
+def test_ajustes_ensena_la_version_y_las_licencias(bench, monkeypatch, tmp_path) -> None:
+    """@spec REQ-24, RNF-14"""
+    _rig, window = bench
+    opened, web = [], []
+    monkeypatch.setattr(licenses.LicensesDialog, "exec", lambda self: opened.append(self.notices.toPlainText()))
+    monkeypatch.setattr(panels.QDesktopServices, "openUrl", lambda url: web.append(url.toString()))
+    window.options.licenses.click()
+    assert opened == [licenses.ONLY_PACKAGED]  # desde el código no hay fichero
+    (tmp_path / "LICENCIAS.txt").write_text("Qt, LGPL", encoding="utf-8-sig")
+    monkeypatch.setattr(licenses, "resource", tmp_path.joinpath)
+    window.options.licenses.click()
+    assert opened[-1] == "Qt, LGPL"
+    window.options.privacy.click()
+    assert web == [panels.PRIVACY_URL]

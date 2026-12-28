@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtCore import QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QWidget
 
@@ -319,6 +319,13 @@ class MainWindow(QMainWindow):
         if snapshot.hand is not None:
             parts.append(f"mano {snapshot.hand.handedness.value}")
         return ", ".join(parts)
+
+    def bring_back(self) -> None:
+        """Delante y como estaba: si llenaba la pantalla, la sigue llenando. @spec REQ-24"""
+        self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.show()
+        self.raise_()
+        self.activateWindow()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """La X cierra del todo: la cámara no puede quedarse encendida sin que se note. @spec RNF-08"""

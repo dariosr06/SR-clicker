@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QButtonGroup,
     QComboBox,
@@ -25,16 +26,19 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import __version__
 from ..application.settings import Appearance, Settings
 from ..domain.geometry import MAX_ZONE_SIDE, MIN_ZONE_SIDE, ActiveZone, ImagePoint
 from ..domain.gestures import DEFAULT_BINDINGS, Bindings, Finger
 from .hand_art import CHAINS, INDEX, PINKY, Pose
+from .licenses import LicensesDialog
 from .texts import ACTIONS, FINGERS, HELP, SCROLL, SCROLL_HOW, TASK_VIEW, TASK_VIEW_HOW, advice, scroll_way
 from .widgets import Button, Card, Choice, HandPicture, Link, Slider, Switch, text
 
 WIDTH = 340
 THEMES = {Appearance.SYSTEM: "Predeterminado", Appearance.LIGHT: "Claro", Appearance.DARK: "Oscuro"}
 _POSES = {Finger.THUMB: Pose.THUMB, Finger.MIDDLE: Pose.MIDDLE, Finger.PINKY: Pose.PINKY}
+PRIVACY_URL = "https://dariosr06engineering-eng.github.io/sr-clicker/privacidad.html"
 INVERT = "Invertir el sentido"
 
 
@@ -285,6 +289,17 @@ class SettingsPanel(QWidget):
         self.hide_button.clicked.connect(self.hide_requested)
         hidden.addWidget(self.hide_button)
         page.addWidget(self.background)
+        page.addSpacing(14)
+        page.addWidget(text(f"SR Clicker {__version__}", "subtitle"))
+        self.licenses, self.privacy = Link("Licencias"), Link("Privacidad")
+        self.licenses.clicked.connect(lambda: LicensesDialog(self.window()).exec())
+        self.privacy.clicked.connect(_open_privacy)
+        about = QHBoxLayout()
+        about.setSpacing(12)
+        about.addWidget(self.licenses)
+        about.addWidget(self.privacy)
+        about.addStretch()
+        page.addLayout(about)
         page.addStretch()
 
     def _themes(self, current: Appearance) -> dict[Appearance, Button]:
@@ -315,6 +330,11 @@ class SettingsPanel(QWidget):
         self.camera.clear()
         self.camera.addItems(names if current in names else (current, *names))
         self.camera.setCurrentIndex(self.camera.findText(current, Qt.MatchFlag.MatchExactly))
+
+
+def _open_privacy() -> None:
+    """La abre el navegador del usuario: esta aplicación no usa la red. @spec RNF-08"""
+    QDesktopServices.openUrl(QUrl(PRIVACY_URL))
 
 
 class SidePanel(Card):

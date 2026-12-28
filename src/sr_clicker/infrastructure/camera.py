@@ -17,6 +17,7 @@ import cv2
 from ..application.ports import Frame
 from ..domain.result import Err, Ok, Result
 from .camera_names import camera_names
+from .packaged import package_family
 
 _CONSENT = r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
 CANNOT_OPEN = (
@@ -25,7 +26,7 @@ CANNOT_OPEN = (
 )
 DENIED = (
     "Windows tiene bloqueada la cámara. Permítela en Configuración > Privacidad y seguridad > "
-    "Cámara, también para las aplicaciones de escritorio."
+    "Cámara, para SR Clicker o para las aplicaciones de escritorio."
 )
 NOT_THERE = "No encuentro la cámara «{}». Conéctala o elige otra en Ajustes."
 NO_IMAGE = "La cámara ha dejado de dar imagen. Comprueba que sigue conectada."
@@ -33,11 +34,11 @@ NO_IMAGE = "La cámara ha dejado de dar imagen. Comprueba que sigue conectada."
 
 def camera_denied() -> bool:
     """¿La ha prohibido el usuario en los ajustes de privacidad de Windows?"""
-    values = []
+    values, own = [], package_family() or "NonPackaged"  # cada paquete tiene su interruptor
     for root, path in (
         (winreg.HKEY_LOCAL_MACHINE, _CONSENT),
         (winreg.HKEY_CURRENT_USER, _CONSENT),
-        (winreg.HKEY_CURRENT_USER, _CONSENT + r"\NonPackaged"),
+        (winreg.HKEY_CURRENT_USER, rf"{_CONSENT}\{own}"),
     ):
         try:
             with winreg.OpenKey(root, path) as key:

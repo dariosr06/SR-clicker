@@ -18,6 +18,7 @@ from PySide6.QtGui import (
     QColor,
     QGuiApplication,
     QIcon,
+    QImage,
     QPainter,
     QPen,
     QPixmap,
@@ -181,6 +182,7 @@ QSlider:focus {{ border-color: {p.text}; }}
 QSlider::groove:horizontal {{ height: 4px; background: {p.line}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {p.accent}; border-radius: 2px; }}
 QSlider::handle:horizontal {{ width: 16px; margin: -8px 0; background: {p.accent}; border: 2px solid {p.surface}; border-radius: 10px; }}
+QPlainTextEdit {{ background: {p.surface}; color: {p.text}; border: none; border-radius: 8px; padding: 12px; }}
 QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; }}
 QScrollBar::handle:vertical {{ background: {p.line}; border-radius: 4px; min-height: 32px; }}
@@ -215,6 +217,19 @@ def state_icon(state: ControlState) -> QIcon:
             _paint_icon(painter, state)
         icon.addPixmap(pixmap)
     return icon
+
+
+def app_image(side: int, filled: float) -> QImage:
+    """El icono de la aplicación, centrado y ocupando esa parte del lado."""
+    image = QImage(side, side, QImage.Format.Format_ARGB32_Premultiplied)
+    image.fill(Qt.GlobalColor.transparent)
+    with QPainter(image) as painter:
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        margin = side * (1 - filled) / 2
+        painter.translate(margin, margin)
+        painter.scale(side * filled / 64, side * filled / 64)
+        _paint_icon(painter, ControlState.TRACKING)
+    return image
 
 
 def _paint_icon(painter: QPainter, state: ControlState) -> None:

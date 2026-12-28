@@ -79,6 +79,7 @@ Prioridad: **[M]** imprescindible para v0.1 · **[D]** debería estar, se recort
 - [ ] **REQ-21 · [D] Tema claro, oscuro y del PC:** se elige en la ventana; por defecto, el del PC («Predeterminado»). *Aceptación:* cambia al momento, también la barra de título; con el del PC sigue a Windows sin reiniciar; se recuerda al cerrar; los dos temas cumplen los contrastes de RNF-12.
 - [ ] **REQ-22 · [D] Pantalla de inicio y elección de cámara:** antes de nada se elige la cámara por su nombre y se pulsa «Empezar». *Aceptación:* hasta entonces la cámara está apagada y F8 no activa nada; la lista se actualiza sola al conectar o quitar una y viene marcada la última usada; sin cámaras, dice qué hacer; se puede cambiar después en Ajustes, y eso pausa el control.
 - [ ] **REQ-23 · [D] Cómo se usa:** un texto en el inicio y en Gestos abre una página con todos los gestos y lo demás que se puede hacer. *Aceptación:* cuenta lo que hace cada gesto con los ajustes de ese momento, también lo que está apagado; al volver se está donde se estaba; mientras se lee, el control sigue.
+- [ ] **REQ-24 · [D] Paquete para la Microsoft Store:** un MSIX con todo lo necesario, sin instalar Python. *Aceptación:* el programa empaquetado carga el modelo y reconoce una mano (`--comprobar`); abrirlo dos veces enseña la ventana que ya había; solo pide `runFullTrust` y la cámara; incluye las licencias y enlaza la política de privacidad.
 
 ## ⚙️ 5. Requisitos no funcionales
 

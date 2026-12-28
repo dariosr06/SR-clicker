@@ -564,3 +564,14 @@ def test_minimizada_tambien_avisa_y_cerrar_dos_veces_no_espera_dos(running, monk
     application.quit()
     application.close()
     assert stops == [1]
+
+
+def test_abrirla_otra_vez_no_encoge_la_ventana_maximizada(bench) -> None:
+    """@spec REQ-24"""
+    _rig, window = bench
+    window.showMaximized()
+    window.bring_back()
+    assert window.isMaximized()
+    window.showMinimized()
+    window.bring_back()
+    assert not window.isMinimized()

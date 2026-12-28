@@ -12,4 +12,6 @@ limita a un hilo antes de que nadie lo importe: ahorra unos 350 MB. @spec RNF-06
 
 import os
 
+__version__ = "1.0.0"  # la Store no admite que empiece por 0
+
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")

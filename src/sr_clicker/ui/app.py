@@ -27,13 +27,16 @@ from ..domain.smoothing import PointSmoother
 from ..infrastructure.camera import OpenCvCamera
 from ..infrastructure.camera_names import camera_names
 from ..infrastructure.hand_tracker import MediaPipeHandTracker
+from ..infrastructure.packaged import SingleInstance, resource
 from ..infrastructure.settings_store import JsonSettingsStore, default_path
 from ..infrastructure.windows_input import GlobalHotkey, WindowsPointer
+from .check import OPTION, check
 from .main_window import MainWindow
 from .theme import follow_system, set_appearance, state_icon
 from .tray import Tray
 
-MODEL = Path(__file__).resolve().parents[3] / "models" / "hand_landmarker.task"
+MODEL = resource("models", "hand_landmarker.task")
+CALLED_MS = 300  # cada cuánto se mira si han intentado abrirla otra vez
 SAVE_MS = 500  # mover la zona cambia los ajustes muchas veces seguidas
 
 
@@ -121,9 +124,7 @@ class SrClickerApp(QObject):
         self.tray.tell("SR Clicker sigue funcionando", "La cámara sigue encendida. F8 activa y pausa.")
 
     def show_window(self) -> None:
-        self.window.showNormal()
-        self.window.raise_()
-        self.window.activateWindow()
+        self.window.bring_back()
 
     def quit(self) -> None:
         self.close()
@@ -140,6 +141,12 @@ class SrClickerApp(QObject):
 
 
 def main() -> int:
+    if sys.argv[1:2] == [OPTION] and len(sys.argv) == 4:
+        return check(Path(sys.argv[2]), Path(sys.argv[3]))
+    instance = SingleInstance()
+    if not instance.claim():
+        return 0
+
     qt = QApplication(sys.argv[:1])  # también pide a Windows píxeles reales, sin escalar
     qt.setApplicationName("SR Clicker")
     qt.setStyle("Fusion")
@@ -156,6 +163,9 @@ def main() -> int:
             JsonSettingsStore(default_path()), camera_names,
         )  # fmt: skip
         app.show()
+        calls = QTimer(app, interval=CALLED_MS)
+        calls.timeout.connect(lambda: app.show_window() if instance.called() else None)
+        calls.start()
         code = qt.exec()
         app.close()
     else:

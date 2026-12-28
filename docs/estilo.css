@@ -1,0 +1,10 @@
+:root { color-scheme: light dark; --ground: #F7F7F5; --text: #1B1D1C; --muted: #5C615E; --accent: #1F5C44; }
+@media (prefers-color-scheme: dark) { :root { --ground: #1B1D1C; --text: #F2F4F2; --muted: #A9AFAB; --accent: #7FD1AB; } }
+body { margin: 0; background: var(--ground); color: var(--text); font: 17px/1.6 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+main { max-width: 42rem; margin: 0 auto; padding: 4rem 1.5rem 5rem; }
+h1 { font-size: 2.2rem; line-height: 1.15; margin: 0 0 .5rem; }
+h2 { font-size: 1.2rem; margin: 2.2rem 0 .4rem; }
+p, ul { margin: .5rem 0; }
+.fecha { color: var(--muted); margin-bottom: 2rem; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid; outline-offset: 3px; }

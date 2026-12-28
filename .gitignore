@@ -16,3 +16,8 @@ Thumbs.db
 .idea/
 # Claude Code local
 .claude/settings.local.json
+# Programa y paquete para la Store: se vuelven a crear con empaquetado/crear.py
+/empaquetado/herramientas/
+/empaquetado/salida/
+# Borradores para LinkedIn: no van en el repositorio
+/linkedin/

@@ -8,7 +8,7 @@
 
 ## Checklist de Tareas
 
-El detalle de cada fase y su puerta de salida está en [implementation_plan.md](implementation_plan.md).
+El detalle de cada fase y su puerta de salida está en `implementation_plan.md`, que no se publica.
 
 - [x] **Investigación** — [docs/INVESTIGACION.md](docs/INVESTIGACION.md)
 - [x] **Especificación** — [docs/SPECIFICATIONS.md](docs/SPECIFICATIONS.md)
@@ -26,7 +26,8 @@ El detalle de cada fase y su puerta de salida está en [implementation_plan.md](
 
 ## Deuda Técnica
 
-- MediaPipe está fijado en la 0.10.21 (RNF-08, R9). Falta comprobar con cámara la latencia propia y que OpenCV 4.11 abre Iriun igual. Para la tienda, dejar fuera del paquete `jax` y `scipy`: la aplicación no los carga al arrancar.
+- MediaPipe está fijado en la 0.10.21 (RNF-08, R9). Falta comprobar con cámara la latencia propia y que OpenCV 4.11 abre Iriun igual.
+- La identidad de `empaquetado/identidad.json` es provisional hasta que Dario reserve el nombre en Partner Center (REQ-24).
 - La calibración reconoce su cámara por el nombre y el tamaño de imagen: dos cámaras iguales se distinguen solo por el orden, y cambiarlas de sitio las confundiría (REQ-09, REQ-22).
 - `dbv-specs-ops/memory.archive.md` y `dbv-specs-ops/tasks/` describen el propio framework, no este proyecto. Se pueden borrar si Dario quiere.
 
