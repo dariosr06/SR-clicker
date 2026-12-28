@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 from fakes import FRAME, SCREEN, MemoryStore, Rig
 from PySide6.QtCore import Qt
@@ -18,6 +20,7 @@ from sr_clicker.application.settings import CalibrationProfile, Settings
 from sr_clicker.domain.control import ControlState
 from sr_clicker.domain.geometry import ActiveZone, ImagePoint
 from sr_clicker.domain.gestures import DEFAULT_BINDINGS, Finger, FingerAction, MouseButton
+from sr_clicker.domain.hand import Handedness
 from sr_clicker.domain.mapping import HomographyMapper, ZoneMapper
 from sr_clicker.infrastructure import windows_input as win
 from sr_clicker.ui import app as app_module
@@ -99,7 +102,7 @@ def test_quitar_y_poner_los_clics_conserva_los_dedos(bench, dialog, hand) -> Non
 def test_el_aviso_nombra_el_dedo_que_hay_que_bajar(bench, hand) -> None:
     rig, window = bench
     rig.loop.toggle()
-    rig.run(hand(pinky=1.8), 10)
+    rig.run(replace(hand(pinky=1.8), handedness=Handedness.LEFT), 10)  # con la palma
     window.refresh()
     assert window.notice.text() == "Baja el meñique para poder hacer clic."
 
