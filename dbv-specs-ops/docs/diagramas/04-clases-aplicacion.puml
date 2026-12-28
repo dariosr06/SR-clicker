@@ -4,22 +4,33 @@ skinparam shadowing false
 hide empty members
 package ui {
   class SrClickerApp {
-    start(): Result
+    show()
     quit()
   }
   class MainWindow {
+    started: bool
+    enter(camera: str)
     refresh()
   }
+  class StartView {
+    selected(): str
+    look()
+  }
+  class HelpView {
+    show_settings(s: Settings)
+  }
+  class Stage {
+    open_panel(name)
+    close_panel()
+  }
+  class GesturesPanel
+  class ZonePanel
+  class SettingsPanel
   class Tray {
     show_snapshot(s, window_seen)
   }
   class PreviewView
-  class GloveView {
-    show_bindings(b: Bindings)
-    show_hand(fingers, hand, mirror)
-  }
   class CalibrationView
-  class SettingsView
   class TestView
 }
 package application {
@@ -30,7 +41,8 @@ package application {
     set_active(on: bool)
     set_zone(zone, mirror)
     set_clicks(on: bool)
-    set_gestures(scroll: bool, task_view: bool)
+    set_gestures(scroll, task_view, scroll_inverted)
+    use_camera(name: str)
     snapshot(): UiSnapshot
   }
   class UiSnapshot <<valor>> {
@@ -44,6 +56,7 @@ package application {
     scrolling: bool
     pointing: Sighting
     fingers: FingerState | None
+    other_gesture: bool
   }
   class CalibrationSession {
     target: ScreenNorm
@@ -68,31 +81,34 @@ package application {
     mapper(): Result[HomographyMapper]
   }
   class Settings {
-    camera_id: str
-    filter: FilterSettings
+    camera: str
     zone: ActiveZone
     calibration: CalibrationProfile | None
     mirror: bool
-    hotkey: str
-    preferred_hand: Handedness
     clicks: bool
     bindings: dict[Finger, FingerAction | None]
+    scroll: bool
+    scroll_inverted: bool
+    task_view: bool
+    appearance: Appearance
   }
 }
 class PointerController
 SrClickerApp *-- MainWindow
 SrClickerApp *-- Tray
-MainWindow *-- PreviewView
-MainWindow *-- GloveView
+MainWindow *-- StartView
+MainWindow *-- HelpView
+MainWindow *-- Stage
+Stage *-- PreviewView
+Stage *-- GesturesPanel
+Stage *-- ZonePanel
+Stage *-- SettingsPanel
 MainWindow --> ControlLoop
 Tray ..> UiSnapshot
 MainWindow *-- CalibrationView
-MainWindow *-- FingersDialog
-SrClickerApp *-- SettingsView
 SrClickerApp *-- TestView
 SrClickerApp o-- ControlLoop
 CalibrationView --> CalibrationSession
-SettingsView --> Settings
 MainWindow --> Settings
 Settings o-- CalibrationProfile
 TestView --> FittsTest

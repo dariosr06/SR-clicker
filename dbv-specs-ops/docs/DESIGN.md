@@ -1,31 +1,36 @@
 # 🎨 Diseño: ventana de SR Clicker
 
-> **Estado:** rediseño del 2026-12-28, con tema claro, oscuro y del PC. Es una herramienta: la ventana informa y no distrae.
+> **Estado:** segundo rediseño, 2026-12-28, elegido por Dario entre tres bocetos. El anterior, con un guante amarillo sobre verde pino, le pareció artificial (REJECTED-08).
 
 ## Idea
 
-**Un guante que hace lo que la aplicación ve.** Si levantas el pulgar, levanta el suyo, y al lado de cada dedo pone qué hace. Es la leyenda y la respuesta a la vez, y también el icono. Es el único elemento llamativo: lo demás es sobrio.
+**Tu mano es la interfaz.** La cámara ocupa toda la ventana y encima se dibujan las líneas de la mano: los 21 puntos que ve el modelo. Al hacer clic, el dedo se ilumina y sale qué está haciendo. Todo lo demás flota encima y se aparta: una barra abajo y, solo si se pide, un panel a la derecha.
 
-El verde pino y el amarillo salen de ahí: amarillo de guante de señales, que con un borde oscuro se distingue sobre la piel y sobre casi cualquier habitación. De un tema al otro se intercambian los papeles: botón amarillo en el oscuro, verde en el claro.
+Las manos dibujadas (inicio, gestos, ayuda e icono) salen de puntos de manos reales, con las mismas líneas. Por eso no parecen iconos sueltos.
+
+Los colores son neutros y hay un solo verde: el color lo pone la imagen.
 
 ```yaml
 name: "SR Clicker"
-glove: { yellow: "#F6D743", pine: "#10302A" }   # iguales en los dos temas, y también sobre la cámara
-colors:            #  oscuro      claro
-  ground:     ["#10302A", "#E3ECE6"]   # fondo
-  surface:    ["#173D35", "#F6F9F6"]   # panel y listas
-  stage:      ["#0A211D", "#CBD9D0"]   # detrás de la cámara
-  text:       ["#EEF4EC", "#10302A"]
-  muted:      ["#A9C2B6", "#46625A"]   # texto secundario
-  line:       ["#7FA294", "#64807A"]   # bordes de controles, 3:1 sobre ground y surface
-  accent:     ["#F6D743", "#155347"]   # botón principal, casillas y lo elegido
-  on_accent:  ["#10302A", "#FBE871"]
-  error:      ["#FFA899", "#A32E1C"]
-  rest:       ["#3A6B5E", "#B4C9BE"]   # el guante cuando no se ve la mano
-typography:        # las dos vienen con Windows
-  titles: "Bahnschrift"             # la de las señales de tráfico: estado, botón principal y títulos
+over_camera: { ink: "#0B1410", bone: "#FFFFFF", live: "#54E0A0" }   # iguales en los dos temas
+colors:            #  claro       oscuro
+  ground:     ["#F7F7F5", "#1B1D1C"]   # fondo del inicio, la ayuda y la calibración
+  surface:    ["#FFFFFF", "#262928"]   # la barra y el panel
+  soft:       ["#EDEFED", "#353938"]   # relleno de botones y listas
+  stage:      ["#DDDFDC", "#111312"]   # mientras no hay imagen
+  text:       ["#1B1D1C", "#F2F4F2"]
+  muted:      ["#5C615E", "#A9AFAB"]
+  line:       ["#7F8582", "#858C89"]   # bordes de controles, 3:1
+  accent:     ["#1F5C44", "#7FD1AB"]
+  on_accent:  ["#FFFFFF", "#0E2A1D"]
+  error:      ["#B3261E", "#FFB4AB"]
+  hand:       ["#D3DED8", "#46554E"]   # manos dibujadas
+  bones:      ["#5F7A6D", "#A3BBB0"]   # y sus líneas
+typography:        # todas vienen con Windows
+  titles: "Segoe UI Variable Display"
   body: "Segoe UI Variable Text"
-  sizes: [14, 18, 26, 36]
+  icons: "Segoe Fluent Icons"
+  sizes: [13, 14, 16, 20, 28, 40]
 spacing: [8, 16, 24]
 ```
 
@@ -33,11 +38,14 @@ spacing: [8, 16, 24]
 
 | Vista | Contenido | Requisitos |
 |---|---|---|
-| **Principal** | A la izquierda, la cámara de borde a borde con la mano y la zona (lo de fuera, oscurecido), y debajo lo que cambia cómo se usa la imagen. A la derecha, el estado, el guante, Activar/Pausar, los gestos y el tema | REQ-06, REQ-10, REQ-21 |
+| **Inicio** | Título, «Cómo se usa», las cámaras conectadas y «Empezar»; a la derecha, la mano dibujada. La cámara está apagada | REQ-22, REQ-23, RNF-08 |
+| **Cómo se usa** | Una página con cada gesto, su dibujo y qué hace ahora mismo; debajo, doble clic, arrastrar, F8, el ratón, la zona y calibrar | REQ-23 |
+| **Principal** | La cámara a toda la ventana, con la mano y la zona (lo de fuera, oscurecido). Abajo, estado, tres iconos y Activar/Pausar | REQ-06, REQ-10 |
+| **Panel Gestos** | Qué hace cada dedo, el puño y su sentido, el gesto de rock y «Como al principio». Se aplica al momento | REQ-18 a REQ-20 |
+| **Panel Zona** | Tamaño y posición, o quitar la calibración; y calibrar | REQ-08, REQ-09 |
+| **Panel Ajustes** | Cámara, espejo, tema y ocultar la ventana | REQ-21, REQ-22 |
 | **Calibración** | Pantalla completa, un objetivo cada vez, progreso «2 de 4» y cómo cancelar | REQ-09 |
-| **Gestos** | Una lista de acciones por dedo junto al guante, y el puño y el gesto de rock con su dibujo, su casilla y cómo se hacen; avisos y «Valores por defecto». Se aplica al momento | REQ-18, REQ-19, REQ-20 |
-| **Ajustes** | Cámara, mano preferente, tamaño y posición de la zona, suavizado (dos controles) y tecla | REQ-13, REQ-14 |
-| **Pruebas** | Temblor, latencia y puntería, con resultado y objetivo | REQ-11 |
+| *Pendiente* | Mano preferente, suavizado y tecla en Ajustes; vista de pruebas | REQ-11, REQ-13, REQ-14 |
 
 ## Textos de estado
 
@@ -56,13 +64,13 @@ El titular dice el estado y debajo, más pequeño, qué hacer. Si hay un aviso, 
 ## Reglas
 
 - El estado se reconoce por el texto y no solo por el color.
-- Todo se maneja con teclado, con el foco visible: en los botones rellenos, un aro por dentro.
-- La X cierra del todo: la cámara no se queda encendida sin que se note. Para dejarlo de fondo está «Ocultar en la bandeja», que lo avisa.
+- Todo se maneja con teclado. El aro del foco sale cuando se llega con el teclado. Esc cierra el panel y la ayuda, y el foco vuelve a lo que los abrió.
+- La X cierra del todo: la cámara no se queda encendida sin que se note. Para dejarlo de fondo está «Ocultar la ventana», que lo avisa.
 - La zona se cambia arrastrando, con las flechas y con deslizadores (WCAG 2.5.7).
 - El icono de la bandeja cambia de dibujo con el estado, no solo de color.
 - Escape cancela la calibración.
 - Sin parpadeos, salvo la prueba de latencia: avisa antes, se puede cancelar y cambia menos de una vez por segundo.
 - El tema por defecto es el del PC y cambia con él sin reiniciar. Los colores se piden a `theme.palette()` al pintar: ninguno se guarda.
-- Sobre la cámara, siempre amarillo con borde pino, sea cual sea el tema.
-- Los botones deshabilitados llevan el borde discontinuo, no solo otro color.
-- Lo único que se anima es el guante, y solo cuando se mueve la mano.
+- Sobre la cámara, siempre blanco y verde claro con una sombra oscura debajo, sea cual sea el tema: tienen que verse sobre cualquier imagen.
+- Nada se anima solo: lo que se mueve es tu mano.
+- Las explicaciones van en «Cómo se usa», no repartidas por la ventana (petición de Dario).

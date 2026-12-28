@@ -355,3 +355,53 @@ def test_si_windows_rechaza_la_rueda_se_para(closed) -> None:
     rig.run(closed(0.5), 10)
     rig.run(closed(0.8), 20)
     assert rig.loop.state is ControlState.PAUSED and rig.notice == "rechazada"
+
+
+def test_cambiar_de_camara_en_marcha_pausa_y_empieza_de_cero(hand) -> None:
+    """@spec REQ-06, REQ-22"""
+    rig = Rig()
+    rig.run(n=3)
+    rig.loop.toggle()
+    rig.run(hand(), 10)
+    rig.loop.use_camera("Otra")
+    assert rig.loop.state is ControlState.PAUSED and rig.source.wanted == "Otra"
+    moves = len(rig.pointer.path)
+    rig.run(hand(), 10)
+    shown = rig.loop.snapshot()
+    assert shown.frame is not None and shown.notice == "" and rig.source.closed == 1
+    assert rig.loop.state is ControlState.PAUSED and len(rig.pointer.path) == moves
+
+
+def test_elegir_otra_camara_quita_el_error_de_la_anterior() -> None:
+    """@spec REQ-01, REQ-22"""
+    rig = Rig()
+    rig.source.available = False
+    rig.run(n=2)
+    assert rig.loop.state is ControlState.FAILED
+    rig.source.available = True
+    rig.loop.use_camera("Otra")
+    rig.run(n=3)
+    assert rig.loop.state is ControlState.PAUSED and rig.notice == ""
+
+
+@pytest.mark.parametrize("frozen_first", [False, True])
+def test_cerrar_despacio_la_camara_anterior_no_es_un_fallo(frozen_first) -> None:
+    """El vigilante sigue mirando mientras se cierra. @spec REQ-01, REQ-22"""
+    rig = Rig()
+    rig.run(n=5)
+    rig.source.frozen = frozen_first
+    seen = []
+
+    def slow_close() -> None:
+        rig.now += 1
+        rig.loop.watch_step()
+        seen.append(rig.loop.state)
+
+    rig.source.close = slow_close
+    rig.loop.use_camera("Otra")
+    rig.loop.capture_step()
+    rig.source.frozen = False
+    rig.run(n=2)
+    assert seen == [ControlState.PAUSED] and rig.notice == ""
+    rig.loop.toggle()
+    assert rig.loop.state is not ControlState.PAUSED  # no hay que esperar a que «vuelva»

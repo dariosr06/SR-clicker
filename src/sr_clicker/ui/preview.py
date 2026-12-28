@@ -8,21 +8,24 @@
 
 from __future__ import annotations
 
+import math
+
 import cv2
+import numpy as np
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPolygonF
+from PySide6.QtGui import QColor, QFont, QImage, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from ..application.control_loop import UiSnapshot
+from ..domain.control import ControlState
 from ..domain.geometry import ActiveZone, ImagePoint
+from ..domain.gestures import Bindings, Finger
 from ..domain.hand import INDEX_TIP
-from .glove import PINE, YELLOW
-from .theme import palette
+from .hand_art import BONES, CHAINS, INDEX, PINKY, paint_finger, paint_lines
+from .texts import ACTIONS
+from .theme import BONE, INK, LIVE, palette
 
 STEP = 0.02
-BONES = (
-    (0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 16), (13, 17, 18, 19, 20), (0, 17),
-)  # fmt: skip
 _ARROWS = {
     Qt.Key.Key_Left: (-STEP, 0.0),
     Qt.Key.Key_Right: (STEP, 0.0),
@@ -45,6 +48,7 @@ class PreviewView(QWidget):
         self.shows_zone = True
         self._snapshot: UiSnapshot | None = None
         self._grip: tuple[float, float] | None = None
+        self._bindings: Bindings = {}
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setMinimumSize(420, 240)
@@ -56,12 +60,23 @@ class PreviewView(QWidget):
 
     def show_snapshot(self, snapshot: UiSnapshot) -> None:
         previous, self._snapshot = self._snapshot, snapshot
-        if previous is None or previous.frame is not snapshot.frame or previous.hand is not snapshot.hand:
+        same = previous is not None and previous.frame is snapshot.frame and previous.hand is snapshot.hand
+        if not same or previous.state is not snapshot.state:
             self.update()
+
+    def waiting(self) -> str:
+        """Lo que se lee mientras no hay imagen; el motivo lo dice la barra."""
+        failed = self._snapshot is not None and self._snapshot.state is ControlState.FAILED
+        return "Sin imagen" if failed else "Abriendo la cámara…"
 
     def show_zone(self, zone: ActiveZone, mirror: bool, outline: tuple[ImagePoint, ...] = ()) -> None:
         self.zone, self.mirror, self.outline = zone, mirror, outline
         self._grip = None if outline else self._grip
+        self.update()
+
+    def show_bindings(self, bindings: Bindings) -> None:
+        """@spec REQ-18"""
+        self._bindings = bindings
         self.update()
 
     # --- Coordenadas ---
@@ -129,20 +144,39 @@ class PreviewView(QWidget):
 
     def _paint(self, painter: QPainter) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p, area = palette(), self._area()
-        painter.fillRect(self.rect(), QColor(p.stage))
+        area = self._area()
+        painter.fillRect(self.rect(), QColor(palette().stage))
         if self._snapshot is not None and self._snapshot.frame is not None:
             self._paint_image(painter, area)
             self._paint_zone(painter, area)
-            self._paint_hand(painter)
+            self._paint_hand(painter, self._snapshot)
         else:
-            painter.setPen(QColor(p.text))
-            painter.drawText(area, Qt.AlignmentFlag.AlignCenter, "Aún no hay imagen de la cámara")
+            painter.setPen(QColor(palette().text))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.waiting())
         if self.hasFocus():
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            for color, width in ((PINE, 8), (YELLOW, 3)):
+            for color, width in ((INK, 8), (BONE, 3)):
                 painter.setPen(QPen(QColor(color), width))
                 painter.drawRect(QRectF(self.rect()).adjusted(4, 4, -4, -4))
+
+    def _paint_image(self, painter: QPainter, area: QRectF) -> None:
+        ratio = self.devicePixelRatioF()
+        size = (max(1, round(area.width() * ratio)), max(1, round(area.height() * ratio)))
+        source = self._snapshot.frame.image
+        if not area.contains(QRectF(self.rect()).adjusted(1, 1, -1, -1)):  # sobra ventana: la misma imagen, borrosa
+            small = cv2.GaussianBlur(cv2.resize(source, (48, 27), interpolation=cv2.INTER_AREA), (0, 0), 3)
+            painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            painter.drawImage(QRectF(self.rect()), self._to_qt(small))
+            painter.fillRect(self.rect(), _faded(INK, 110))
+        # Reducir con OpenCV cuesta menos que pedírselo a Qt y se ve mejor.
+        shrinks = size[0] <= source.shape[1]
+        image = cv2.resize(source, size, interpolation=cv2.INTER_AREA if shrinks else cv2.INTER_LINEAR)
+        painter.drawImage(area, self._to_qt(image))
+
+    def _to_qt(self, image: np.ndarray) -> QImage:
+        image = cv2.flip(image, 1) if self.mirror else image
+        height, width = image.shape[:2]
+        return QImage(image.data, width, height, image.strides[0], QImage.Format.Format_BGR888).copy()
 
     def _paint_zone(self, painter: QPainter, area: QRectF) -> None:
         """Lo de fuera se oscurece: ahí el puntero ya no avanza."""
@@ -152,45 +186,78 @@ class PreviewView(QWidget):
             if len(self.outline) > 3:
                 path.closeSubpath()
         elif self.shows_zone:
-            path.addRoundedRect(self.zone_rect(), 10, 10)
+            path.addRoundedRect(self.zone_rect(), 14, 14)
         if len(self.outline) > 3 or (self.shows_zone and not self.outline):
             outside = QPainterPath()
             outside.addRect(area)
-            shade = QColor(PINE)
-            shade.setAlpha(120)
-            painter.fillPath(outside.subtracted(path), shade)
-        # Un borde oscuro debajo del claro: se tiene que ver sobre cualquier imagen.
+            painter.fillPath(outside.subtracted(path), _faded(INK, 80))
+        # Una sombra debajo del trazo claro: se tiene que ver sobre cualquier imagen.
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        for color, width in ((PINE, 5), (YELLOW, 2)):
-            painter.setPen(QPen(QColor(color), width))
+        for color, width in ((_faded(INK, 110), 4.5), (QColor(BONE), 1.8)):
+            painter.setPen(QPen(color, width))
             painter.drawPath(path)
             for corner in self.outline:
                 painter.drawEllipse(self.to_view(corner), 5, 5)
 
-    def _paint_image(self, painter: QPainter, area: QRectF) -> None:
-        ratio = self.devicePixelRatioF()
-        size = (max(1, round(area.width() * ratio)), max(1, round(area.height() * ratio)))
-        # Reducir con OpenCV cuesta menos que pedírselo a Qt y se ve mejor.
-        image = cv2.resize(self._snapshot.frame.image, size, interpolation=cv2.INTER_AREA)
-        image = cv2.flip(image, 1) if self.mirror else image
-        view = QImage(image.data, size[0], size[1], image.strides[0], QImage.Format.Format_BGR888)
-        painter.drawImage(area, view)
+    # --- La mano ---
 
-    def _paint_hand(self, painter: QPainter) -> None:
-        hand = self._snapshot.hand if self._snapshot else None
-        if hand is not None:
-            points = [self.to_view(point) for point in hand.landmarks]
+    def _paint_hand(self, painter: QPainter, snapshot: UiSnapshot) -> None:
+        """Las líneas de la mano, el dedo que hace algo resaltado y qué hace, junto a su punta."""
+        if snapshot.hand is not None:
+            points = [self.to_view(point) for point in snapshot.hand.landmarks]
+            thick = self._line_width(points)
+            under = QColor(_faded(INK, 90))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            for color, width in ((PINE, 6), (YELLOW, 2.5)):
-                pen = QPen(QColor(color), width)
-                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-                painter.setPen(pen)
-                for bone in BONES:
-                    painter.drawPolyline([points[k] for k in bone])
-            painter.setPen(QPen(QColor(PINE), 1.5))
-            painter.setBrush(QColor(YELLOW))
-            for point in points:
-                painter.drawEllipse(point, 3.5, 3.5)
-            painter.setPen(QPen(QColor(PINE), 3))
-            painter.drawEllipse(points[INDEX_TIP], 9, 9)
+            painter.setPen(QPen(under, thick * 2.6, c=Qt.PenCapStyle.RoundCap, j=Qt.PenJoinStyle.RoundJoin))
+            painter.drawPath(_skeleton(points))
+            paint_lines(painter, points, BONE, thick)
+            for finger in self._acting(snapshot):
+                paint_finger(painter, [points[k] for k in CHAINS[finger]], LIVE, thick * 1.6)
+            tip = points[INDEX_TIP]
+            painter.setPen(QPen(QColor(INK), 1.5))
+            painter.setBrush(QColor(BONE))
+            painter.drawEllipse(tip, thick * 4.4, thick * 4.4)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(LIVE))
+            painter.drawEllipse(tip, thick * 2.7, thick * 2.7)
+            for finger in self._acting(snapshot):
+                self._paint_word(painter, points[CHAINS[finger][-1]], ACTIONS[self._bindings[finger]])
+
+    def _line_width(self, points: list[QPointF]) -> float:
+        """Más finas cuanto más lejos está la mano."""
+        palm = points[INDEX[0]] - points[PINKY[0]]
+        return max(1.4, min(3.0, math.hypot(palm.x(), palm.y()) / 45))
+
+    def _acting(self, snapshot: UiSnapshot) -> list[Finger]:
+        """Solo los que pulsan: con la mano abierta, o si antes hay que bajarlos, ninguno."""
+        up, used = snapshot.fingers, [f for f in CHAINS if self._bindings.get(f)]
+        pointing = up is not None and up.is_pointing(Finger.MIDDLE in used) and not snapshot.other_gesture
+        return [f for f in used if pointing and f not in snapshot.clicks_blocked and getattr(up, f.name.lower())]
+
+    def _paint_word(self, painter: QPainter, tip: QPointF, word: str) -> None:
+        font = QFont(self.font())
+        font.setPixelSize(14)
+        font.setWeight(QFont.Weight.DemiBold)
+        painter.setFont(font)
+        width = painter.fontMetrics().horizontalAdvance(word) + 24
+        x = min(max(8.0, tip.x() - width / 2), self.width() - width - 8.0)
+        box = QRectF(x, max(8.0, tip.y() - 48), width, 30)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(INK))
+        painter.drawRoundedRect(box, 15, 15)
+        painter.setPen(QColor(BONE))
+        painter.drawText(box, Qt.AlignmentFlag.AlignCenter, word)
+
+
+def _faded(color: str, alpha: int) -> QColor:
+    faded = QColor(color)
+    faded.setAlpha(alpha)
+    return faded
+
+
+def _skeleton(points: list[QPointF]) -> QPainterPath:
+    """De un solo trazo, para que la sombra no se oscurezca donde se cruza."""
+    path = QPainterPath()
+    for bone in BONES:
+        path.addPolygon(QPolygonF([points[k] for k in bone]))
+    return path

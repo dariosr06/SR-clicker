@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from PySide6.QtCore import QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent, QColor, QGuiApplication, QKeyEvent, QPainter, QPaintEvent, QPen, QResizeEvent
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from ..application.calibration import CORNERS, CalibrationOutcome, CalibrationSession
 from ..application.control_loop import ControlLoop
@@ -18,9 +18,9 @@ from ..application.settings import CalibrationProfile
 from ..domain.control import ControlState
 from ..domain.geometry import ScreenNorm
 from ..domain.result import Err
-from .glove import PINE, YELLOW
 from .preview import PreviewView
-from .theme import announce, palette
+from .theme import BONE, INK, LIVE, announce, palette
+from .widgets import Button
 
 NAMES = ("arriba a la izquierda", "arriba a la derecha", "abajo a la derecha", "abajo a la izquierda")
 CORNER_TEXT = "Mueve la mano hasta el sitio cómodo que será esta esquina y mantén el dedo quieto."
@@ -48,9 +48,9 @@ class CalibrationView(QWidget):
         self.preview.setFixedSize(480, 270)
         self.preview.shows_zone = False
         self.preview.show_zone(self.preview.zone, mirror)
-        self.again = QPushButton("&Empezar otra vez")
+        self.again = Button("Empezar otra vez")
         self.again.clicked.connect(self._restart)
-        self.leave = QPushButton()
+        self.leave = Button("")
         self.leave.clicked.connect(self.close)
         buttons = QHBoxLayout()
         buttons.addStretch()
@@ -179,9 +179,13 @@ class CalibrationView(QWidget):
         painter.setBrush(QColor(p.text))
         painter.drawEllipse(middle, 5, 5)
         if s.pointer is not None:
-            painter.setPen(QPen(QColor(PINE), 3))
-            painter.setBrush(QColor(YELLOW))
-            painter.drawEllipse(self.target_at(s.pointer), 12, 12)
+            tip = self.target_at(s.pointer)  # la misma punta que se ve sobre la mano
+            painter.setPen(QPen(QColor(INK), 1.5))
+            painter.setBrush(QColor(BONE))
+            painter.drawEllipse(tip, 13, 13)
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor(LIVE))
+            painter.drawEllipse(tip, 8, 8)
 
     # --- Salir ---
 

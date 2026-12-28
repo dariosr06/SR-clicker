@@ -91,6 +91,17 @@ def test_subir_el_puno_sube_y_bajarlo_baja(palm, fist, y, sign) -> None:
     assert 3 * NOTCH < sign * desk.wheel < 20 * NOTCH
 
 
+@pytest.mark.parametrize(("y", "sign"), [(0.3, -1), (0.7, 1)])
+def test_invertido_subir_el_puno_baja(fist, y, sign) -> None:
+    """@spec REQ-19"""
+    desk = Desk()
+    desk.controller.scroller.inverted = True
+    desk.show(fist(0.5), 0.5)
+    assert desk.wheel == 0
+    desk.show(fist(y), 1)
+    assert 3 * NOTCH < sign * desk.wheel < 20 * NOTCH
+
+
 def test_mas_lejos_va_mas_rapido_y_volver_lo_para(fist) -> None:
     """@spec REQ-19"""
     desk, turned = Desk(), []

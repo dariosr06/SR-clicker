@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer
@@ -21,9 +22,10 @@ from ..domain.control import ControlState, ControlStateMachine
 from ..domain.geometry import ScreenSize
 from ..domain.gestures import GestureInterpreter
 from ..domain.pointer import PointerController
-from ..domain.result import Err, Ok, Result
+from ..domain.result import Err, Ok
 from ..domain.smoothing import PointSmoother
 from ..infrastructure.camera import OpenCvCamera
+from ..infrastructure.camera_names import camera_names
 from ..infrastructure.hand_tracker import MediaPipeHandTracker
 from ..infrastructure.settings_store import JsonSettingsStore, default_path
 from ..infrastructure.windows_input import GlobalHotkey, WindowsPointer
@@ -32,7 +34,6 @@ from .theme import follow_system, set_appearance, state_icon
 from .tray import Tray
 
 MODEL = Path(__file__).resolve().parents[3] / "models" / "hand_landmarker.task"
-CAMERA = 0
 SAVE_MS = 500  # mover la zona cambia los ajustes muchas veces seguidas
 
 
@@ -46,13 +47,15 @@ class SrClickerApp(QObject):
         pointer: PointerDevice,
         screen: ScreenSize,
         store: SettingsStore,
+        cameras: Callable[[], tuple[str, ...]] = tuple,
     ) -> None:
         super().__init__()
         self._store = store
         self._unsaved: Settings | None = None
         self._saving = QTimer(self, singleShot=True, interval=SAVE_MS)
         self._saving.timeout.connect(self._save)
-        self.loop: ControlLoop | None = None  # F8 puede llegar antes de tenerlo
+        self.loop: ControlLoop | None = None  # F8 puede llegar antes de tenerlos
+        self.window: MainWindow | None = None
         self.hotkey = GlobalHotkey(self._hotkey_pressed)
         registered = self.hotkey.start()
         self.loop = ControlLoop(
@@ -66,34 +69,39 @@ class SrClickerApp(QObject):
         warning = registered.message if isinstance(registered, Err) else ""
         settings = store.load()
         set_appearance(settings.appearance)
-        self.window = MainWindow(self.loop, warning, settings, str(CAMERA))
+        self.window = MainWindow(self.loop, warning, settings, cameras)
         self.window.settings_changed.connect(self._settings_changed)
         self.tray = Tray(self)
         self._closed = False
         self.window.refreshed.connect(self._refreshed)
         self.window.hide_requested.connect(self.hide_window)
         self.window.quit_requested.connect(self.quit)
-        self.tray.toggle_requested.connect(self.loop.toggle)
+        self.tray.toggle_requested.connect(self._tray_toggled)
         self.tray.show_requested.connect(self.show_window)
         self.tray.quit_requested.connect(self.quit)
 
-    def start(self) -> Result[None]:
-        started = self.loop.start()
-        if isinstance(started, Ok):
-            has_tray = QSystemTrayIcon.isSystemTrayAvailable()
-            self.window.hide_button.setVisible(has_tray)
-            self.window.show()
-            self.window.refresh()
-            self.tray.icon.setVisible(has_tray)
-        return started
+    def show(self) -> None:
+        """La cámara sigue apagada hasta que se elige una. @spec REQ-22, RNF-08"""
+        has_tray = QSystemTrayIcon.isSystemTrayAvailable()
+        self.window.options.background.setVisible(has_tray)
+        self.window.show()
+        self.tray.icon.setVisible(has_tray)
 
     def _hotkey_pressed(self) -> None:
         """En el hilo de la tecla: no pasa por la ventana, que puede estar atascada. @spec REQ-06"""
-        if self.loop is not None:
+        if self.loop is not None and self.window is not None and self.window.started:
             self.loop.toggle()
 
+    def _tray_toggled(self) -> None:
+        if self.window.started:
+            self.loop.toggle()
+        else:
+            self.show_window()  # antes hay que elegir la cámara
+
     def _refreshed(self, snapshot: UiSnapshot) -> None:
-        seen = self.window.isActiveWindow() and self.window.isVisible() and not self.window.isMinimized()
+        """Con la ayuda delante no se ve el estado: avisa la bandeja, como sin ventana."""
+        shown = self.window.stage.isVisible() and not self.window.isMinimized()
+        seen = shown and self.window.isActiveWindow()
         self.tray.show_snapshot(snapshot, seen)
 
     def _settings_changed(self, settings: Settings) -> None:
@@ -144,14 +152,13 @@ def main() -> int:
     code = 0
     if isinstance(screen, Ok):
         app = SrClickerApp(
-            OpenCvCamera(CAMERA), MediaPipeHandTracker(MODEL), pointer, screen.value, JsonSettingsStore(default_path())
-        )
-        started = app.start()
-        code = qt.exec() if isinstance(started, Ok) else 1
-        problem = started.message if isinstance(started, Err) else ""
+            OpenCvCamera(), MediaPipeHandTracker(MODEL), pointer, screen.value,
+            JsonSettingsStore(default_path()), camera_names,
+        )  # fmt: skip
+        app.show()
+        code = qt.exec()
         app.close()
     else:
-        code, problem = 1, screen.message
-    if problem:
-        QMessageBox.critical(None, "SR Clicker", problem)
+        code = 1
+        QMessageBox.critical(None, "SR Clicker", screen.message)
     return code

@@ -55,7 +55,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `FingerReader` | De los 21 puntos en 3D a dedos levantados, con margen entre subir y bajar para no parpadear | REQ-12, REQ-15 |
 | `FingerState` | Qué dedos están levantados y si eso es señalar: índice arriba, corazón y anular abajo. No mira pulgar ni meñique | REQ-12, REQ-15 |
 | `GestureInterpreter` *(v0.2)* | De dedos levantados a botones, según lo que elija el usuario; suelta los botones ante cualquier pausa | REQ-15, REQ-18 |
-| `FistScroller` *(v0.2)* | Del puño cerrado a giro de rueda, con el origen donde se cerró y una zona quieta alrededor | REQ-19 |
+| `FistScroller` *(v0.2)* | Del puño cerrado a giro de rueda, con el origen donde se cerró y una zona quieta alrededor. Con `inverted`, al revés | REQ-19 |
 | `RockSwitch` *(v0.2)* | Índice y meñique arriba enseñando el dorso: una orden por gesto | REQ-20 |
 | `PointerMapper` | Interfaz: de punto de imagen a pantalla | REQ-03 |
 | `ZoneMapper` | Zona rectangular por defecto | REQ-08 |
@@ -76,17 +76,24 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `CalibrationSession` | Objetivos, muestras y validación | REQ-09 |
 | `MetricsRecorder` | Tiempos, temblor y CSV | REQ-11 |
 | `FittsTest` | Prueba de puntería | REQ-11, RNF-03, RNF-04 |
-| `Settings` | Zona, espejo, clics, dedos, calibración, gestos encendidos y tema, siempre validados al cargar | REQ-13, REQ-18 a REQ-21 |
+| `Settings` | Zona, espejo, clics, dedos, calibración, gestos encendidos y su sentido, tema y cámara, siempre validados al cargar | REQ-13, REQ-18 a REQ-22 |
 | `CalibrationProfile` | Calibración unida a su cámara y resolución | REQ-09 |
-| `SrClickerApp`, `MainWindow`, `PreviewView`, `CalibrationView`, `FingersDialog`, `GloveView`, `Tray` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
+| `SrClickerApp`, `Tray` | Une las piezas; un solo camino para salir; la bandeja y la tecla | REQ-06, REQ-13 |
+| `MainWindow` | Tres páginas (inicio, cámara y ayuda), y la única que da órdenes al bucle y cambia los ajustes | REQ-06, REQ-10 |
+| `StartView` | Cámaras conectadas y «Empezar». Hasta entonces nada enciende la cámara | REQ-22, RNF-08 |
+| `Stage`, `PreviewView` | La cámara a toda la ventana con la mano y la zona, y la barra y el panel colocados encima | REQ-08, REQ-10 |
+| `GesturesPanel`, `ZonePanel`, `SettingsPanel` | Muestran y avisan con señales; no deciden | REQ-08, REQ-18 a REQ-22 |
+| `HelpView` | Cómo se usa, según los ajustes de ese momento | REQ-23 |
+| `CalibrationView` | Pantalla completa de la calibración | REQ-09 |
 | `Palette`, `set_appearance`, `follow_system` (`ui/theme.py`) | Los dos temas y cuál está puesto | REQ-21, RNF-12 |
-| `GlovePose`, `paint_glove` (`ui/glove.py`) | El dibujo del guante, compartido por la ventana, el diálogo y los iconos | REQ-10 |
+| `Pose`, `paint_hand` (`ui/hand_art.py`) | Las manos dibujadas, a partir de los 21 puntos de manos reales; las usan el inicio, los gestos, la ayuda y los iconos | REQ-10 |
 
 ### Infraestructura · [diagrama](diagramas/05-clases-infraestructura.svg)
 
 | Clase | Responsabilidad | Requisitos |
 |---|---|---|
-| `OpenCvCamera` | Cámara real. En los tests, una falsa. Si no abre, distingue el bloqueo de privacidad de Windows | REQ-01, RNF-13 |
+| `OpenCvCamera` | Cámara real. En los tests, una falsa. Si no abre, distingue el bloqueo de privacidad de Windows. Busca su número por el nombre cada vez que abre | REQ-01, REQ-22, RNF-13 |
+| `camera_names` | Los nombres de las cámaras, por DirectShow y sin encenderlas, en el orden de OpenCV | REQ-22 |
 | `MediaPipeHandTracker` | Envía fotogramas a MediaPipe, convierte su respuesta en `HandObservation` y elige la mano preferente | REQ-02, REQ-14 |
 | `WindowsPointer` | Puntero y botones reales. En los tests, uno falso | REQ-03, RNF-13 |
 | `JsonSettingsStore` | Leer y guardar ajustes en `%APPDATA%\SR Clicker\ajustes.json`. Cada uno se valida por separado | REQ-13 |
@@ -186,7 +193,7 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - **Los dos dedos levantados a la vez no hacen clic:** es una mano que se abre, no un gesto. Cada dedo queda bloqueado hasta que se baje, y mientras no estorba al otro.
 - **Clavado mientras se pulsa:** el puntero no sigue al dedo hasta que se aleja 60 px; entonces arrastra. Los primeros 0,25 s no cuentan, porque el propio gesto da un tirón. Así un clic normal no se convierte en un arrastre.
 - **Doble clic:** dos toques (hasta 0,8 s pulsado) separados por 1 s como mucho y a menos de 100 px; el segundo cae donde el primero. En el primer medio segundo no se mira la distancia, porque lo que se mueve es el propio gesto. También se puede dar a un dedo la acción «Doble clic», que lo hace de una vez. Windows solo da medio segundo; si ya pasó, se envía un clic de más pegado al segundo. Se descartó ampliar el tiempo de Windows porque cambia un ajuste del sistema. Coste: dos clics sueltos en el mismo sitio y muy seguidos pueden contar como tres.
-- **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La acción de cada dedo se elige en `FingersDialog` (REQ-18).
+- **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La acción de cada dedo se elige en `GesturesPanel` (REQ-18).
 
 ## ✊ Gestos de la mano entera
 

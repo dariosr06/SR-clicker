@@ -35,6 +35,10 @@ OnHand: TypeAlias = Callable[[HandObservation | None, float], None]
 class FrameSource(Protocol):
     """Se abre, se lee y se cierra siempre desde el mismo hilo."""
 
+    def choose(self, name: str) -> None:
+        """Qué cámara abrir la próxima vez; vacío, la primera. Desde cualquier hilo."""
+        ...
+
     def open(self) -> Result[None]: ...
 
     def next_frame(self) -> Result[Frame]: ...

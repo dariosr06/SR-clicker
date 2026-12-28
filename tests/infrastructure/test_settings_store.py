@@ -28,6 +28,8 @@ MINE = Settings(
     scroll=False,
     task_view=False,
     appearance=Appearance.DARK,
+    camera="Iriun Webcam",
+    scroll_inverted=True,
 )
 
 
@@ -61,6 +63,8 @@ def test_un_fichero_danado_no_impide_arrancar(path, content) -> None:
         ("desplazar", 0),
         ("vista_tareas", "no"),
         ("tema", "FUCSIA"),
+        ("camara", 3),
+        ("desplazar_invertido", "sí"),
         ("tema", ["DARK"]),
         ("dedos", {"THUMB": "VOLAR"}),
         ("dedos", [1]),
@@ -76,7 +80,8 @@ def test_un_ajuste_estropeado_no_arrastra_a_los_demas(path, key, bad) -> None:
     path.write_text(json.dumps(raw | {key: bad}), encoding="utf-8")
     field = {
         "zona": "zone", "espejo": "mirror", "clics": "clicks", "dedos": "bindings",
-        "calibracion": "calibration", "desplazar": "scroll", "vista_tareas": "task_view", "tema": "appearance",
+        "calibracion": "calibration", "desplazar": "scroll", "vista_tareas": "task_view", "tema": "appearance", "camara": "camera",
+        "desplazar_invertido": "scroll_inverted",
     }  # fmt: skip
     loaded, usual = store.load(), Settings()
     for name in field.values():

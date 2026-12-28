@@ -46,3 +46,5 @@ class Settings:
     scroll: bool = True  # REQ-19
     task_view: bool = True  # REQ-20
     appearance: Appearance = Appearance.SYSTEM  # REQ-21
+    camera: str = ""  # REQ-22; vacío: aún no se ha elegido
+    scroll_inverted: bool = False  # REQ-19

@@ -15,7 +15,9 @@
 *Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
 
 - **2026-12-27 - El doble clic se decide por tiempo y distancia al primer toque**, no porque el puntero siga clavado. Dario usa el meñique para el clic izquierdo y una zona pequeña: así fallaban los dobles tranquilos. Dos clics sueltos a menos de 100 px y de 1 s cuentan como doble. Un toque nunca es doble por defecto: abriría lo que solo se quiere seleccionar y pulsaría dos veces los botones; para eso está la acción «Doble clic» de un dedo. Medidas en `docs/MEDICIONES.md`.
-- **2026-12-28 - Aspecto nuevo: guante, verde pino y amarillo, tres temas** (petición de Dario). Hecho con frontend-design, no con Impeccable, que está pensado para webs nuevas y revisa páginas. Solo letras que trae Windows. Criterio en `docs/DESIGN.md`.
+- **2026-12-28 - Segundo rediseño: la cámara a toda la ventana con las líneas de la mano** (Dario lo eligió entre tres bocetos). Neutros y un solo verde, letra e iconos de Windows. Las explicaciones van en «Cómo se usa», no repartidas. Criterio en `docs/DESIGN.md`.
+- **2026-12-28 - Cámara por nombre y pantalla de inicio** (petición de Dario). El número de OpenCV cambia al conectar otra: se guarda el nombre y se busca cada vez que se abre. Nada enciende la cámara antes de «Empezar».
+- **2026-12-28 - Tres temas: claro, oscuro y el del PC** (petición de Dario). Diseño hecho con frontend-design, no con Impeccable, que está pensado para webs. El guante de esa versión se descartó (REJECTED-08).
 - **2026-12-28 - Puño para desplazar y gesto de rock para Windows+Tab** (Dario). El puño actúa mientras está cerrado; el rock, una vez y sin mantenerlo. El rock se hace con el dorso (propuesta suya tras probarlo con la palma). Detalle en `ARCHITECTURE.md`.
 - **2026-12-27 - MediaPipe fijado en la 0.10.21** (Dario). La 1.5.0 se conecta a Google al cerrar el modelo y no se puede apagar; incumplía RNF-08. La 0.10.21 detecta igual y tarda unos 8 ms más. No subir de versión sin pasar `test_no_network.py`. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-26 - Control con el índice y uso en el escritorio:** decisión de Dario. Encaja con los gestos posteriores y es el caso más favorable para la cámara.
@@ -54,6 +56,8 @@
 - Al olvidar el estado de un gesto que actúa una vez, los dedos pueden seguir arriba: hay que partir de «ya estaba hecho», o se repite.
 - Repetir la grabación entera tras cada arreglo de un gesto: el arreglo de una revisión convirtió un clic real en Windows+Tab y ningún test lo veía.
 - En las grabaciones de `lab/`, `t` vuelve a cero en cada fase: hay que acumularlo antes de reproducirlas con tiempos reales.
+- Qt guarda los altos de los textos antes de aplicarles la letra: en una página que se enseña por primera vez hay que recalcularlos, o se cortan.
+- Una lista o un deslizador de Qt cambia de valor con la rueda aunque no tenga el foco, y el puño manda ruedas: usar `Choice` y `Slider` de `ui/widgets.py`.
 - La tecla de pausa no puede depender del hilo de la ventana.
 
 ## 🚫 Rejection Memory (Caminos Descartados)
@@ -66,6 +70,8 @@
 - **REJECTED-05** (2026-12-26) · Ámbito: tecla global — Intento: `pynput` → Motivo: su gancho ve todas las pulsaciones → En su lugar: `RegisterHotKey`.
 - **REJECTED-06** (2026-12-27) · Ámbito: modelo — Intento: `mediapipe` 1.5.0 → Motivo: envía estadísticas a Google (`clearcut`) sin opción para apagarlo → En su lugar: 0.10.21. Se reabre si Google añade la opción o si se compila sin ese componente.
 - **REJECTED-07** (2026-12-28) · Ámbito: gesto de rock — Intento: con la palma, separándolo del clic del meñique por si los dos dedos salían a la vez → Motivo: Dario lo probó y fallaba; dependía de 0,35 s y de partir del puño → En su lugar: con el dorso hacia la cámara.
+- **REJECTED-08** (2026-12-28) · Ámbito: aspecto — Intento: un guante amarillo que imita la mano, sobre verde pino → Motivo: a Dario le pareció «muy artificial» → En su lugar: la imagen de la cámara a toda la ventana con las líneas de su mano.
+- **REJECTED-09** (2026-12-28) · Ámbito: dibujo — Intento: unir los dedos con `QPainterPath.united` → Motivo: no terminaba en dos minutos → En su lugar: dibujarlos en una máscara de OpenCV y sacar el contorno.
 
 ## 🗺️ Mapa de Relaciones
 *Breve descripción de cómo interactúan los módulos actuales para ayudar a la IA a navegar el código.*

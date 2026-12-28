@@ -2,7 +2,7 @@
 
 Mueve el puntero de Windows con el dedo índice delante de una cámara.
 
-> **Estado: en construcción.** El puntero y los clics funcionan (`src/`), con ventana e icono en la bandeja. Faltan parte de los ajustes, como elegir la cámara. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
+> **Estado: en construcción.** El puntero y los clics funcionan (`src/`), con ventana e icono en la bandeja. Faltan algunos ajustes, como la mano preferente y la tecla. El modelo y la memoria cumplen; la cámara por Wi-Fi va con demasiado retardo ([mediciones](dbv-specs-ops/docs/MEDICIONES.md)).
 
 ## Qué hará la primera versión
 
@@ -33,7 +33,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\pythonw abrir.pyw
 ```
 
-F8 activa y pausa. Levantar el pulgar es el clic izquierdo; el meñique, el derecho. Con el puño cerrado y la palma hacia la cámara, subirlo o bajarlo desplaza la página. Levantar el índice y el meñique con el dorso hacia la cámara abre la vista de tareas (Windows+Tab). En «Gestos…» se cambia todo esto y en «Calibrar…» se ajusta la zona a tu mano.
+Elige la cámara y pulsa «Empezar»; hasta entonces está apagada. F8 activa y pausa. Levantar el pulgar es el clic izquierdo; el meñique, el derecho. Con el puño cerrado y la palma hacia la cámara, subirlo o bajarlo desplaza la página; el sentido se puede invertir. Levantar el índice y el meñique con el dorso hacia la cámara abre la vista de tareas (Windows+Tab). Todo está explicado con dibujos en «Cómo se usa». Se cambia en Gestos, y en Zona se ajusta a tu mano.
 
 Los ajustes se guardan en `%APPDATA%\SR Clicker\ajustes.json`. No se guarda ninguna imagen.
 

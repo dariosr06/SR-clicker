@@ -18,22 +18,24 @@ os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
 import pytest  # noqa: E402
 from fakes import SCREEN, FakePointer, FakeSource, FakeTracker, MemoryStore, Rig  # noqa: E402
-from PySide6.QtCore import QPoint, Qt  # noqa: E402
+from PySide6.QtCore import QPoint, QPointF, Qt  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
-from PySide6.QtWidgets import QAbstractButton, QApplication, QSlider  # noqa: E402
+from PySide6.QtWidgets import QAbstractButton, QApplication, QComboBox, QLabel, QSlider  # noqa: E402
 
 from sr_clicker.application import control_loop as cl  # noqa: E402
 from sr_clicker.application.settings import Appearance  # noqa: E402
 from sr_clicker.domain.control import ControlState  # noqa: E402
 from sr_clicker.domain.geometry import ActiveZone, ImagePoint  # noqa: E402
+from sr_clicker.domain.gestures import Finger  # noqa: E402
 from sr_clicker.domain.hand import Handedness  # noqa: E402
-from sr_clicker.domain.result import Ok  # noqa: E402
 from sr_clicker.infrastructure import windows_input as win  # noqa: E402
 from sr_clicker.ui import app as app_module  # noqa: E402
 from sr_clicker.ui import theme  # noqa: E402
-from sr_clicker.ui.glove import PINE, YELLOW, GlovePose, fingertip, glove_transform  # noqa: E402
+from sr_clicker.ui.hand_art import Pose  # noqa: E402
 from sr_clicker.ui.main_window import MainWindow  # noqa: E402
+from sr_clicker.ui.preview import PreviewView  # noqa: E402
 from sr_clicker.ui.tray import Tray  # noqa: E402
+from sr_clicker.ui.widgets import HandPicture  # noqa: E402
 
 S = ControlState
 
@@ -53,12 +55,12 @@ def contrast(a: str, b: str) -> float:
 @pytest.mark.parametrize("p", [theme.LIGHT, theme.DARK], ids=lambda p: p.name)
 def test_colores_con_contraste_suficiente(p) -> None:
     """Texto 4,5:1 y controles 3:1, en los dos temas. @spec REQ-21, RNF-12"""
-    for back in (p.ground, p.surface):
+    for back in (p.ground, p.surface, p.soft):
         assert all(contrast(text, back) >= 4.5 for text in (p.text, p.muted, p.error))
         assert contrast(p.line, back) >= 3 and contrast(p.accent, back) >= 3
     assert contrast(p.on_accent, p.accent) >= 4.5 and contrast(p.on_accent, p.accent_over) >= 4.5
     assert contrast(p.text, p.stage) >= 4.5
-    assert contrast(YELLOW, PINE) >= 4.5  # el guante y lo que se dibuja sobre la cámara
+    assert contrast(theme.BONE, theme.INK) >= 4.5 and contrast(theme.LIVE, theme.INK) >= 4.5  # sobre la cámara
 
 
 def test_cada_estado_tiene_texto_e_icono_propios(qt) -> None:
@@ -71,13 +73,13 @@ def test_cada_estado_tiene_texto_e_icono_propios(qt) -> None:
 def test_el_boton_activa_y_pausa_y_la_ventana_lo_cuenta(bench, hand) -> None:
     """@spec REQ-06, REQ-10"""
     rig, window = bench
-    assert "pausa" in window.state.text() and window.toggle.text() == "Activar (F8)"
-    QTest.mouseClick(window.toggle, Qt.MouseButton.LeftButton)
+    assert "pausa" in window.stage.state.text() and window.stage.toggle.text() == "Activar"
+    QTest.mouseClick(window.stage.toggle, Qt.MouseButton.LeftButton)
     rig.run(hand(), 10)
     window.refresh()
-    assert window.state.text() == "Controlando el puntero" and window.toggle.text() == "Pausar (F8)"
-    assert "derecha" in window.numbers.text()
-    QTest.mouseClick(window.toggle, Qt.MouseButton.LeftButton)
+    assert window.stage.state.text() == "Controlando el puntero" and window.stage.toggle.text() == "Pausar"
+    assert "derecha" in window.options.numbers.text()
+    QTest.mouseClick(window.stage.toggle, Qt.MouseButton.LeftButton)
     assert rig.loop.state is S.PAUSED
 
 
@@ -87,8 +89,8 @@ def test_un_error_explica_que_hacer_y_no_deja_activar(bench) -> None:
     rig.source.frozen = True
     rig.run(n=20)
     window.refresh()
-    assert window.notice.text() == cl.FROZEN and not window.toggle.isEnabled()
-    assert window.numbers.text() == ""
+    assert window.stage.notice.text() == cl.FROZEN and not window.stage.toggle.isEnabled()
+    assert window.options.numbers.text() == ""
 
 
 def test_sin_tecla_de_pausa_lo_dice_y_no_deja_activar(qt) -> None:
@@ -97,7 +99,7 @@ def test_sin_tecla_de_pausa_lo_dice_y_no_deja_activar(qt) -> None:
     window = MainWindow(rig.loop, win.HOTKEY_TAKEN)
     rig.run(n=3)
     window.refresh()
-    assert window.notice.text() == win.HOTKEY_TAKEN and not window.toggle.isEnabled()
+    assert window.stage.notice.text() == win.HOTKEY_TAKEN and not window.stage.toggle.isEnabled()
 
 
 def test_dedo_bloqueado_avisa(bench, hand) -> None:
@@ -106,7 +108,7 @@ def test_dedo_bloqueado_avisa(bench, hand) -> None:
     rig.loop.toggle()
     rig.run(hand(thumb=0.9), 10)
     window.refresh()
-    assert "Baja el pulgar" in window.notice.text()
+    assert "Baja el pulgar" in window.stage.notice.text()
 
 
 def zone_of(rig) -> ActiveZone:
@@ -117,8 +119,8 @@ def zone_of(rig) -> ActiveZone:
 def test_arrastrar_la_zona_la_mueve_hacia_donde_va_el_raton(bench, mirror) -> None:
     """@spec REQ-08"""
     rig, window = bench
-    window.mirror.setChecked(mirror)
-    view = window.preview
+    window.options.mirror.setChecked(mirror)
+    view = window.stage.preview
     before = view.zone_rect()
     start = before.center().toPoint()
     QTest.mousePress(view, Qt.MouseButton.LeftButton, pos=start)
@@ -134,19 +136,19 @@ def test_arrastrar_la_zona_la_mueve_hacia_donde_va_el_raton(bench, mirror) -> No
 def test_la_zona_se_maneja_tambien_con_teclado_y_deslizadores(bench) -> None:
     """Arrastrar no puede ser la única forma (WCAG 2.5.7). @spec REQ-08, RNF-12"""
     rig, window = bench
-    view = window.preview
+    view = window.stage.preview
     x = view.zone_rect().x()
     QTest.keyClick(view, Qt.Key.Key_Right)
     assert view.zone_rect().x() > x
     QTest.keyClick(view, Qt.Key.Key_Plus)
     assert zone_of(rig).width == pytest.approx(0.55)
-    window.size_slider.setValue(30)
+    window.zone.size_slider.setValue(30)
     assert zone_of(rig).width == zone_of(rig).height == pytest.approx(0.3)
-    window.x_slider.setValue(window.x_slider.maximum())
+    window.zone.x_slider.setValue(window.zone.x_slider.maximum())
     assert zone_of(rig).center.x == pytest.approx(0.15)  # en espejo, su derecha
-    window.size_slider.setValue(90)  # crece y se recoloca para caber
+    window.zone.size_slider.setValue(90)  # crece y se recoloca para caber
     assert zone_of(rig).center.x == pytest.approx(0.45)
-    assert window.x_slider.value() == 55
+    assert window.zone.x_slider.value() == 55
 
 
 @pytest.mark.parametrize("how", ["vista", "deslizador"])
@@ -155,24 +157,24 @@ def test_arrastrar_la_zona_no_mueve_el_puntero_hasta_soltar(bench, how) -> None:
     rig, window = bench
     before = zone_of(rig)
     if how == "vista":
-        view, start = window.preview, window.preview.zone_rect().center().toPoint()
+        view, start = window.stage.preview, window.stage.preview.zone_rect().center().toPoint()
         QTest.mousePress(view, Qt.MouseButton.LeftButton, pos=start)
         QTest.mouseMove(view, start + QPoint(50, 0))
         assert zone_of(rig) == before != view.zone
         QTest.mouseRelease(view, Qt.MouseButton.LeftButton, pos=start + QPoint(50, 0))
     else:
-        window.x_slider.setSliderDown(True)
-        window.x_slider.setValue(60)
-        assert zone_of(rig) == before != window.preview.zone
-        window.x_slider.setSliderDown(False)
-    assert zone_of(rig) == window.preview.zone != before
+        window.zone.x_slider.setSliderDown(True)
+        window.zone.x_slider.setValue(60)
+        assert zone_of(rig) == before != window.stage.preview.zone
+        window.zone.x_slider.setSliderDown(False)
+    assert zone_of(rig) == window.stage.preview.zone != before
 
 
 def test_un_deslizador_no_toca_lo_de_los_otros(bench) -> None:
     """@spec REQ-08"""
     rig, window = bench
     window._set_zone(ActiveZone(ImagePoint(0.3549, 0.5), 0.4037, 0.4037))
-    window.y_slider.setValue(60)
+    window.zone.y_slider.setValue(60)
     assert zone_of(rig) == ActiveZone(ImagePoint(0.3549, 0.6), 0.4037, 0.4037)
 
 
@@ -184,7 +186,7 @@ def test_pausar_justo_tras_pararse_solo_no_activa(bench, hand) -> None:
     window.refresh()
     rig.tracker.rejects = True
     rig.run(hand())
-    QTest.mouseClick(window.toggle, Qt.MouseButton.LeftButton)  # el botón aún dice «Pausar»
+    QTest.mouseClick(window.stage.toggle, Qt.MouseButton.LeftButton)  # el botón aún dice «Pausar»
     assert rig.loop.state is S.PAUSED
 
 
@@ -193,134 +195,229 @@ def test_el_foco_vuelve_al_boton_cuando_vuelve_la_camara(bench, moved) -> None:
     """@spec RNF-12"""
     rig, window = bench
     window.activateWindow()
-    window.toggle.setFocus()
+    window.stage.open_panel("Zona")
+    window.stage.toggle.setFocus()
     rig.source.frozen = True
     rig.run(n=20)
     window.refresh()
-    assert window.focusWidget() is not window.toggle
+    assert window.focusWidget() is not window.stage.toggle
     if moved:
-        window.y_slider.setFocus()
+        window.zone.y_slider.setFocus()
     rig.source.frozen = False
     rig.run(n=15)
     window.refresh()
-    assert window.focusWidget() is (window.y_slider if moved else window.toggle)
+    assert window.focusWidget() is (window.zone.y_slider if moved else window.stage.toggle)
 
 
 def test_quitar_el_espejo_no_mueve_la_zona_de_la_imagen(bench) -> None:
     """La cámara puede venir ya invertida: solo cambia cómo se ve. @spec REQ-08"""
     rig, window = bench
     window._set_zone(ActiveZone(ImagePoint(0.3, 0.5), 0.4, 0.4))
-    window.mirror.setChecked(False)
+    window.options.mirror.setChecked(False)
     assert zone_of(rig).center == ImagePoint(0.3, 0.5) and rig.loop._controller.mapper.mirror is False
-    assert window.x_slider.value() == 30
+    assert window.zone.x_slider.value() == 30
+
+
+def every_view(window):
+    """Cada cosa que se puede tener delante, ya colocada."""
+    shows = [lambda n=n: window.stage.open_panel(n) for n in window.stage.openers]
+    for show in (*shows, window._open_help, lambda: window.pages.setCurrentWidget(window.start_view)):
+        show()
+        QApplication.processEvents()
+        kinds = (QAbstractButton, QSlider, QComboBox, PreviewView)
+        yield [w for kind in kinds for w in window.findChildren(kind) if w.isVisible()]
 
 
 def test_todo_llega_con_el_tabulador_y_tiene_nombre(bench) -> None:
     """@spec RNF-12"""
     _rig, window = bench
-    controls = [w for w in window.findChildren(QAbstractButton) + window.findChildren(QSlider)] + [window.preview]
-    assert all((c.accessibleName() or c.text()) for c in controls)
-    seen, widget = set(), window.toggle
-    for _ in range(40):
-        seen.add(widget)
-        widget = widget.nextInFocusChain()
-    assert set(controls) <= seen
-    assert all(min(c.width(), c.height()) >= 24 for c in controls)  # WCAG 2.5.8
+    for controls in every_view(window):
+        assert controls and all((c.accessibleName() or c.text()) for c in controls)
+        seen, widget = set(), controls[0]
+        for _ in range(120):
+            seen.add(widget)
+            widget = widget.nextInFocusChain()
+        assert set(controls) <= seen
+        assert all(min(c.width(), c.height()) >= 24 for c in controls)  # WCAG 2.5.8
 
 
 def test_nada_se_recorta_con_la_ventana_al_minimo(bench) -> None:
     """@spec RNF-12"""
     _rig, window = bench
     window.resize(window.minimumSizeHint())
-    QApplication.processEvents()
-    for control in (*window.findChildren(QAbstractButton), *window.findChildren(QSlider)):
-        assert control.height() >= control.minimumSizeHint().height(), control.accessibleName()
+    for controls in every_view(window):
+        for control in controls:
+            assert control.height() >= control.minimumSizeHint().height(), control.accessibleName()
+        for label in window.findChildren(QLabel):
+            needed = label.heightForWidth(label.width()) if label.wordWrap() else label.sizeHint().height()
+            fits = label.height() >= needed and (label.wordWrap() or label.width() >= label.sizeHint().width())
+            assert not label.isVisible() or fits, label.text()
 
 
 def test_la_imagen_se_pinta_en_espejo_y_sin_deformar(bench) -> None:
     """@spec REQ-10"""
     rig, window = bench
-    window.preview.resize(600, 600)
-    image = window.preview.grab().toImage()
+    window.stage.preview.resize(600, 600)
+    image = window.stage.preview.grab().toImage()
     assert image.width() == 600
-    area = window.preview._area()
+    area = window.stage.preview._area()
     assert area.width() == pytest.approx(area.height())  # la cámara falsa es cuadrada
-    corner = window.preview.to_view(ImagePoint(0, 0))
+    corner = window.stage.preview.to_view(ImagePoint(0, 0))
     assert corner.x() == pytest.approx(area.right(), abs=1)
 
 
-# --- El guante ---
+# --- La mano ---
 
 
-def settle(window) -> GlovePose:
-    for _ in range(12):  # se mueve poco a poco
-        window.refresh()
-    return window.glove._pose
+def acting(window) -> list[Finger]:
+    window.refresh()
+    return window.stage.preview._acting(window.stage.preview._snapshot)
 
 
-def test_el_guante_hace_lo_que_ve(bench, hand) -> None:
-    """@spec REQ-10"""
+def test_se_resalta_el_dedo_que_hace_clic(bench, hand) -> None:
+    """@spec REQ-10, REQ-18"""
     rig, window = bench
-    assert not window.glove.live
-    rest = settle(window)
-    assert (rest.index, rest.thumb, rest.middle, rest.pinky) == (1, 1, 0, 1)  # lo que se puede hacer
     rig.loop.toggle()
     rig.run(hand(), 10)
-    assert settle(window) == GlovePose(index=1, back=True, thumb_right=window.glove._pose.thumb_right)
-    assert window.glove.live
-    rig.run(hand(pinky=1.7), 5)
-    assert settle(window).pinky == 1
-    rig.run(None, 10)
-    settle(window)
-    assert not window.glove.live
+    assert acting(window) == []
+    before = window.stage.preview.grab().toImage()
+    rig.run(hand(thumb=0.9), 5)
+    assert acting(window) == [Finger.THUMB]
+    assert window.stage.preview.grab().toImage() != before  # la mano falsa no mueve los puntos
+    window.gestures.clicks.setChecked(False)
+    assert acting(window) == []
+    assert window.stage.openers["Gestos"].accessibleDescription() == "Ningún dedo hace clic."
 
 
-@pytest.mark.parametrize("mirror", [True, False])
-def test_el_pulgar_del_guante_cae_al_lado_que_se_ve(bench, hand, mirror) -> None:
+def test_no_anuncia_clics_que_no_va_a_hacer(bench, hand) -> None:
+    """@spec REQ-10, REQ-15"""
     rig, window = bench
-    window.mirror.setChecked(mirror)
-    seen = hand()
-    points = list(seen.landmarks)
-    points[5], points[17] = ImagePoint(0.6, 0.5), ImagePoint(0.4, 0.5)
     rig.loop.toggle()
-    rig.run(dataclasses.replace(seen, landmarks=tuple(points)), 10)
+    rig.run(hand(thumb=0.9), 10)
+    assert "Baja el pulgar" in (window.refresh() or window.stage.notice.text()) and acting(window) == []
+    rig.run(hand(), 10)
+    rig.run(hand(thumb=0.9, middle=170, ring=170), 10)  # la mano abierta no señala
+    assert acting(window) == []
+
+
+def test_el_gesto_de_rock_no_se_ensena_como_un_clic(bench, hand) -> None:
+    """@spec REQ-20"""
+    rig, window = bench
+    rig.loop.toggle()
+    rig.run(dataclasses.replace(hand(), handedness=Handedness.LEFT), 30)  # la palma
+    rig.run(dataclasses.replace(hand(pinky=1.7), handedness=Handedness.LEFT), 5)
+    assert acting(window) == [Finger.PINKY]
+    back = dataclasses.replace(hand(pinky=1.7), handedness=Handedness.LEFT)
+    rig.run(dataclasses.replace(back, world=tuple(dataclasses.replace(p, x=-p.x) for p in back.world)), 5)
+    assert acting(window) == []
+
+
+@pytest.mark.parametrize("pose", list(Pose), ids=lambda pose: pose.name)
+def test_cada_postura_tiene_su_dibujo(qt, pose) -> None:
+    picture = HandPicture(pose)
+    skin = picture.grab().toImage()
+    assert skin.pixelColor(26, 40).name() != skin.pixelColor(0, 0).name()
+
+
+def test_sin_camara_no_dice_que_la_esta_abriendo(bench) -> None:
+    """@spec REQ-01, REQ-10"""
+    rig, window = bench
+    rig.source.available = False
+    window._set_camera("Otra & más")
     window.refresh()
-    in_view = window.preview.to_view(points[5]).x() > window.preview.to_view(points[17]).x()
-    assert window.glove._goal.thumb_right is in_view
+    opening = window.stage.preview.waiting()
+    rig.run(n=2)
+    window.refresh()
+    assert opening == "Abriendo la cámara…" and window.stage.preview.waiting() == "Sin imagen"
 
 
-def test_sin_clics_el_guante_solo_ofrece_mover(bench) -> None:
-    """@spec REQ-18"""
+# --- El panel ---
+
+
+def spin(window, widget, notches: int) -> None:
+    """La rueda sobre ese control, por la ventana, como la manda Windows o el puño."""
+    window.stage.panel._pages[window.stage.panel.title.text()].ensureWidgetVisible(widget)
+    QApplication.processEvents()
+    place = QPointF(widget.mapTo(window, widget.rect().center()))
+    QTest.wheelEvent(window.windowHandle(), place, QPoint(0, notches * 120))
+    QApplication.processEvents()
+
+
+def test_la_rueda_mueve_el_panel_y_no_cambia_lo_elegido(bench) -> None:
+    """Con el puño se gira la rueda sobre lo que haya debajo. @spec REQ-18, REQ-19"""
     _rig, window = bench
-    window.clicks.setChecked(False)
-    assert settle(window) == GlovePose.pointing()
-    assert window.glove.accessibleDescription() == "Ningún dedo hace clic."
+    window.resize(780, 520)
+    before = window.settings
+    for name, controls in (
+        ("Gestos", window.gestures.choices.values()),
+        ("Zona", (window.zone.size_slider, window.zone.x_slider, window.zone.y_slider)),
+        ("Ajustes", (window.options.camera,)),
+    ):
+        window.stage.open_panel(name)
+        QApplication.processEvents()
+        for control in controls:
+            spin(window, control, -2)
+            spin(window, control, 1)
+    assert window.settings == before
+    window.stage.open_panel("Gestos")
+    QApplication.processEvents()
+    bar = window.stage.panel._pages["Gestos"].verticalScrollBar()
+    bar.setValue(0)
+    spin(window, window.gestures.choices[Finger.THUMB], -1)
+    assert bar.value() > 0
 
 
-@pytest.mark.parametrize("thumb_right", [False, True])
-def test_los_letreros_del_guante_ni_se_salen_ni_se_pisan(bench, thumb_right) -> None:
+def test_un_doble_clic_no_abre_y_cierra_el_panel(bench) -> None:
+    """Un dedo puede hacer doble clic. @spec REQ-18"""
+    _rig, window = bench
+    window.resize(780, 520)  # así la barra no se aparta y el segundo cae en el mismo botón
+    QApplication.processEvents()
+    opener = window.stage.openers["Zona"]
+    QTest.qWait(QApplication.doubleClickInterval() + 50)
+    place = opener.mapTo(window, opener.rect().center())
+    QTest.mouseDClick(window.windowHandle(), Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, place)
+    QApplication.processEvents()
+    assert window.stage.panel.isVisible()
+
+
+def test_el_panel_se_abre_se_cambia_y_se_cierra(bench) -> None:
     """@spec RNF-12"""
     _rig, window = bench
-    window.resize(window.minimumSizeHint())
+    stage = window.stage
+    window.activateWindow()
+    QTest.mouseClick(stage.openers["Zona"], Qt.MouseButton.LeftButton)
+    assert stage.panel.isVisible() and window.zone.isVisible() and not window.gestures.isVisible()
+    QTest.mouseClick(stage.openers["Ajustes"], Qt.MouseButton.LeftButton)
+    assert [n for n, opener in stage.openers.items() if opener.isChecked()] == ["Ajustes"]
+    window.options.mirror.setFocus()
+    QTest.keyClick(window.options.mirror, Qt.Key.Key_Escape)
+    assert not stage.panel.isVisible() and window.focusWidget() is stage.openers["Ajustes"]
+    QTest.mouseClick(stage.openers["Zona"], Qt.MouseButton.LeftButton)
+    QTest.mouseClick(stage.openers["Zona"], Qt.MouseButton.LeftButton)  # el mismo botón lo cierra
+    assert not stage.panel.isVisible()
+
+
+@pytest.mark.parametrize("size", [(780, 520), (1216, 684), (1900, 1000)])
+@pytest.mark.parametrize("name", ["Gestos", "Zona", "Ajustes"])
+def test_ni_la_barra_ni_el_panel_se_pisan_ni_se_salen(bench, size, name) -> None:
+    """@spec RNF-12"""
+    _rig, window = bench
+    window.resize(*size)
+    window.stage.open_panel(name)
     QApplication.processEvents()
-    glove = window.glove
-    place = glove_transform(glove._area(), thumb_right)
-    boxes = [glove._label_box(n, place.map(fingertip(n)), thumb_right)[0] for n in ("thumb", "index", "middle", "pinky")]
-    whole = glove.rect().toRectF()
-    assert all(whole.contains(box) for box in boxes)
-    assert not any(a.intersects(b) for i, a in enumerate(boxes) for b in boxes[i + 1 :])
+    bar, panel, whole = window.stage.bar.visible_rect(), window.stage.panel.visible_rect(), window.stage.rect()
+    assert whole.contains(bar) and whole.contains(panel) and not bar.intersects(panel)
 
 
-def test_el_guante_ensena_el_dorso_aunque_el_modelo_confunda_la_mano(bench, hand) -> None:
-    """Lo mismo que decide el gesto. @spec REQ-20"""
-    rig, window = bench
-    palm = dataclasses.replace(hand(), handedness=Handedness.LEFT)
-    world = tuple(dataclasses.replace(p, x=-p.x) for p in palm.world)
-    rig.loop.toggle()
-    rig.run(palm, 30)
-    assert not settle(window).back
-    rig.run(dataclasses.replace(palm, world=world, handedness=Handedness.RIGHT), 5)
-    assert settle(window).back
+def test_un_aviso_largo_cabe_en_la_barra(bench) -> None:
+    """@spec RNF-12"""
+    _rig, window = bench
+    window.unsaved = "Un aviso que no cabe en una sola línea porque explica qué ha pasado y qué se puede hacer. " * 2
+    window.refresh()
+    QApplication.processEvents()
+    notice = window.stage.notice
+    assert notice.height() >= notice.heightForWidth(notice.width())
+    assert window.stage.rect().contains(window.stage.bar.visible_rect())
 
 
 def test_el_foco_del_teclado_se_ve_en_el_boton_relleno(bench) -> None:
@@ -328,13 +425,13 @@ def test_el_foco_del_teclado_se_ve_en_el_boton_relleno(bench) -> None:
     _rig, window = bench
     window.activateWindow()
     QApplication.processEvents()
-    window.hide_button.setFocus()
-    plain = window.toggle.grab().toImage()
-    window.toggle.setFocus(Qt.FocusReason.TabFocusReason)
-    ring = window.toggle.grab().toImage()
+    window.stage.openers["Zona"].setFocus()
+    plain = window.stage.toggle.grab().toImage()
+    window.stage.toggle.setFocus(Qt.FocusReason.TabFocusReason)
+    ring = window.stage.toggle.grab().toImage()
     middle = ring.width() // 4
-    assert plain.pixelColor(middle, 5) != ring.pixelColor(middle, 5)
-    colors = [ring.pixelColor(middle, 5).name(), ring.pixelColor(middle, 9).name()]
+    assert plain.pixelColor(middle, 3) != ring.pixelColor(middle, 3)
+    colors = [ring.pixelColor(middle, 3).name(), ring.pixelColor(middle, 7).name()]
     assert contrast(*colors) >= 3
 
 
@@ -344,14 +441,14 @@ def test_el_foco_del_teclado_se_ve_en_el_boton_relleno(bench) -> None:
 def test_elegir_tema_cambia_la_ventana_y_se_guarda(bench) -> None:
     """@spec REQ-13, REQ-21"""
     _rig, window = bench
-    assert window.themes[Appearance.SYSTEM].isChecked()
+    assert window.options.themes[Appearance.SYSTEM].isChecked()
     changes = []
     window.settings_changed.connect(changes.append)
     for appearance, p in ((Appearance.LIGHT, theme.LIGHT), (Appearance.DARK, theme.DARK)):
-        window.themes[appearance].click()
+        window.options.themes[appearance].click()
         assert theme.palette() is p and p.ground in QApplication.instance().styleSheet()
         assert changes[-1].appearance is appearance
-        assert [a for a, button in window.themes.items() if button.isChecked()] == [appearance]
+        assert [a for a, button in window.options.themes.items() if button.isChecked()] == [appearance]
 
 
 def test_con_el_del_pc_sigue_a_windows(qt, monkeypatch) -> None:
@@ -404,8 +501,10 @@ def running(qt, monkeypatch, hand):
     monkeypatch.setattr(app_module, "GlobalHotkey", lambda pressed: hotkey(pressed, 0x86))
     tracker, pointer = FakeTracker(), FakePointer()
     tracker.hand = hand()
-    application = app_module.SrClickerApp(SlowSource(time.perf_counter), tracker, pointer, SCREEN, MemoryStore())
-    assert isinstance(application.start(), Ok)
+    application = app_module.SrClickerApp(SlowSource(time.perf_counter), tracker, pointer, SCREEN, MemoryStore(), lambda: ("Cámara",))
+    application.show()
+    application.window.start_view.begin.click()
+    assert application.window.started
     QTest.qWait(300)
     yield application, pointer
     application.quit()
@@ -440,8 +539,9 @@ def test_ocultar_sigue_funcionando_y_cerrar_apaga_la_camara(running) -> None:
     assert "Controlando" in application.tray.icon.toolTip()
     application.show_window()
     assert application.window.isVisible()
+    before = application.loop._source.closed
     application.window.close()
-    assert application.loop._source.closed == 1
+    assert application.loop._source.closed == before + 1
     assert application.loop.state is S.PAUSED
     assert not any(t.is_alive() for t in application.loop._threads)
     assert threading.active_count() < 20

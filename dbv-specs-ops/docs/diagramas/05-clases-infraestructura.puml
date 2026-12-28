@@ -5,6 +5,7 @@ hide empty members
 class ControlLoop
 package "application.ports" {
   interface FrameSource {
+    choose(name: str)
     open(): Result
     next_frame(): Result[Frame]
     close()
@@ -32,6 +33,7 @@ package "application.ports" {
 }
 package infrastructure {
   class OpenCvCamera
+  class "camera_names()" as Names <<DirectShow>>
   class MediaPipeHandTracker {
     preferred: Handedness
   }
@@ -48,6 +50,7 @@ ControlLoop o-- HandTracker
 ControlLoop o-- PointerDevice
 GlobalHotkey --> ControlLoop : set_active
 FrameSource <|.. OpenCvCamera
+OpenCvCamera ..> Names
 HandTracker <|.. MediaPipeHandTracker
 PointerDevice <|.. WindowsPointer
 SettingsStore <|.. JsonSettingsStore

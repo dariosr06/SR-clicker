@@ -20,6 +20,8 @@ from sr_clicker.application.settings import Appearance  # noqa: E402
 from sr_clicker.ui import theme  # noqa: E402
 from sr_clicker.ui.main_window import MainWindow  # noqa: E402
 
+CAMERAS = ("Cámara", "Otra & más")
+
 
 @pytest.fixture(scope="session")
 def qt():
@@ -33,11 +35,12 @@ def qt():
 
 @pytest.fixture
 def bench(qt):
-    """Ventana sobre un bucle que avanza a mano."""
+    """Ventana ya empezada, sobre un bucle que avanza a mano."""
     rig = Rig()
-    window = MainWindow(rig.loop)
+    window = MainWindow(rig.loop, cameras=lambda: CAMERAS)
     window._timer.stop()
     window.show()
+    window.enter(CAMERAS[0])
     rig.run(n=3)
     window.refresh()
     yield rig, window

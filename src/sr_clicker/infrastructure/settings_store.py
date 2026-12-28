@@ -54,6 +54,8 @@ class JsonSettingsStore:
             _read(raw, "desplazar", _flag, usual.scroll),
             _read(raw, "vista_tareas", _flag, usual.task_view),
             _read(raw, "tema", Appearance.__getitem__, usual.appearance),
+            _read(raw, "camara", _text, usual.camera),
+            _read(raw, "desplazar_invertido", _flag, usual.scroll_inverted),
         )
 
     def save(self, settings: Settings) -> Result[None]:
@@ -87,6 +89,8 @@ def _plain(s: Settings) -> dict[str, Any]:
         "desplazar": s.scroll,
         "vista_tareas": s.task_view,
         "tema": s.appearance.name,
+        "camara": s.camera,
+        "desplazar_invertido": s.scroll_inverted,
     }
 
 
@@ -101,6 +105,12 @@ def _read(raw: Any, key: str, parse: Callable[[Any], T], usual: T) -> T:
 
 def _flag(raw: Any) -> bool:
     if not isinstance(raw, bool):
+        raise ValueError(raw)
+    return raw
+
+
+def _text(raw: Any) -> str:
+    if not isinstance(raw, str):
         raise ValueError(raw)
     return raw
 

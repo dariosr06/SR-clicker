@@ -26,18 +26,19 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from ..application.settings import Appearance
 from ..domain.control import ControlState
-from .glove import PINE, YELLOW, GlovePose, paint_glove
+from .hand_art import Ink, Pose, paint_hand
 
 ASSETS = Path(__file__).parent / "assets"
 
 
 @dataclass(frozen=True, slots=True)
 class Palette:
-    """Verde pino y amarillo guante; de un tema a otro se intercambian los papeles."""
+    """Neutros y un solo verde: el color lo pone la imagen de la cámara."""
 
     name: str  # también el de sus iconos en assets/
     ground: str
-    surface: str
+    surface: str  # tarjetas que flotan
+    soft: str  # relleno de botones y listas
     stage: str  # detrás de la cámara
     text: str
     muted: str
@@ -46,15 +47,23 @@ class Palette:
     on_accent: str
     accent_over: str  # el principal, con el ratón encima
     error: str
-    rest: str  # el guante cuando no se ve la mano
+    hand: str  # las manos dibujadas y sus líneas
+    bones: str
+    hero: str  # el lado ilustrado del inicio
+    hero_hand: str
+    hero_tip: str
 
 
-DARK = Palette(
-    "oscuro", "#10302A", "#173D35", "#0A211D", "#EEF4EC", "#A9C2B6", "#7FA294", YELLOW, PINE, "#FFE87A", "#FFA899", "#3A6B5E"
-)
 LIGHT = Palette(
-    "claro", "#E3ECE6", "#F6F9F6", "#CBD9D0", PINE, "#46625A", "#64807A", "#155347", "#FBE871", "#0E3F36", "#A32E1C", "#B4C9BE"
-)
+    "claro", "#F7F7F5", "#FFFFFF", "#EDEFED", "#DDDFDC", "#1B1D1C", "#5C615E", "#7F8582",
+    "#1F5C44", "#FFFFFF", "#174935", "#B3261E", "#D3DED8", "#5F7A6D", "#1F5C44", "#3B7A60", "#A8F0CB",
+)  # fmt: skip
+DARK = Palette(
+    "oscuro", "#1B1D1C", "#262928", "#353938", "#111312", "#F2F4F2", "#A9AFAB", "#858C89",
+    "#7FD1AB", "#0E2A1D", "#98DDBD", "#FFB4AB", "#46554E", "#A3BBB0", "#16392B", "#2C5D49", "#A8F0CB",
+)  # fmt: skip
+# Sobre la cámara, siempre los mismos: la imagen no cambia con el tema.
+INK, BONE, LIVE = "#0B1410", "#FFFFFF", "#54E0A0"
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,54 +127,74 @@ def _restyle() -> None:
 
 
 def style(p: Palette) -> str:
-    check = (ASSETS / f"check-{p.name}.svg").as_posix()
     arrow = (ASSETS / f"flecha-{p.name}.svg").as_posix()
     return f"""
 * {{ font-family: "Segoe UI Variable Text", "Segoe UI"; font-size: 14px; color: {p.text}; }}
-QMainWindow, QMessageBox, QDialog, #calibration {{ background: {p.ground}; }}
-#panel {{ background: {p.surface}; }}
-#state, #title {{ font-family: "Bahnschrift", "Segoe UI"; font-size: 26px; font-weight: 600; }}
+QMainWindow, QMessageBox, QDialog, #calibration, #start, #help {{ background: {p.ground}; }}
+#state {{ font-size: 16px; font-weight: 600; }}
+#state[tone="error"] {{ color: {p.error}; }}
+#title, #hero, #page, #heading {{ font-family: "Segoe UI Variable Display", "Segoe UI"; font-weight: 600; }}
+#title {{ font-size: 20px; }}
+#hero {{ font-size: 40px; }}
+#page {{ font-size: 28px; }}
+#heading {{ font-size: 17px; }}
+#rule {{ background: {p.soft}; min-height: 1px; max-height: 1px; }}
 #calibration QLabel {{ font-size: 18px; }}
 #calibration #title {{ font-size: 36px; }}
-#subtitle {{ font-family: "Bahnschrift", "Segoe UI"; font-size: 18px; font-weight: 600; }}
-#state[tone="error"] {{ color: {p.error}; }}
-#secondary {{ color: {p.muted}; }}
-QPushButton {{ background: transparent; border: 2px solid {p.line}; border-radius: 8px; padding: 7px 14px; }}
-QPushButton:hover {{ border-color: {p.text}; }}
-QPushButton:pressed {{ background: {p.stage}; }}
-QPushButton:disabled {{ color: {p.muted}; border-style: dashed; }}
-QPushButton:focus {{ border-color: {p.text}; background: {p.stage}; }}
-QPushButton#primary {{ font-family: "Bahnschrift", "Segoe UI"; font-size: 18px; font-weight: 600; padding: 12px 16px;
-    background: {p.accent}; border-color: {p.accent}; color: {p.on_accent}; }}
-QPushButton#primary:hover, QPushButton#primary:pressed {{ background: {p.accent_over}; border-color: {p.accent_over}; }}
-QPushButton#primary:focus {{ border-color: {p.text}; }}
-QPushButton#primary:disabled {{ background: transparent; border-color: {p.line}; color: {p.muted}; }}
-QDialog QPushButton#primary {{ font-size: 16px; padding: 7px 20px; }}
-QPushButton#choice {{ border-radius: 0; margin-left: -2px; padding: 5px 4px; }}
-QPushButton#choice[place="first"] {{ border-top-left-radius: 8px; border-bottom-left-radius: 8px; margin-left: 0; }}
-QPushButton#choice[place="last"] {{ border-top-right-radius: 8px; border-bottom-right-radius: 8px; }}
-QPushButton#choice:checked {{ background: {p.accent}; color: {p.on_accent}; border-color: {p.accent}; font-weight: 600; }}
-QPushButton#choice:focus {{ border-color: {p.text}; }}
-QComboBox {{ background: {p.surface}; border: 2px solid {p.line}; border-radius: 8px; padding: 6px 12px; min-height: 20px; }}
-QComboBox:hover, QComboBox:focus {{ border-color: {p.text}; }}
-QComboBox::drop-down {{ border: none; width: 32px; }}
-QComboBox::down-arrow {{ image: url("{arrow}"); width: 14px; height: 14px; }}
-QComboBox QAbstractItemView {{ background: {p.surface}; border: 2px solid {p.line}; outline: none;
+#subtitle {{ font-weight: 600; }}
+#secondary {{ color: {p.muted}; font-size: 13px; }}
+QPushButton {{ background: {p.soft}; border: none; border-radius: 8px; padding: 8px 16px; min-height: 18px; }}
+QPushButton:hover {{ background: {_mix(p.soft, p.text, 0.08)}; }}
+QPushButton:pressed {{ background: {_mix(p.soft, p.text, 0.14)}; }}
+QPushButton:disabled {{ color: {p.muted}; }}
+QPushButton#primary {{ font-size: 15px; font-weight: 600; padding: 11px 26px; border-radius: 10px;
+    background: {p.accent}; color: {p.on_accent}; }}
+QPushButton#primary:hover, QPushButton#primary:pressed {{ background: {p.accent_over}; }}
+QPushButton#primary:disabled {{ background: {p.soft}; color: {p.muted}; }}
+QPushButton#icon {{ font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 20px; background: transparent;
+    padding: 0; min-width: 44px; max-width: 44px; min-height: 44px; border-radius: 10px; }}
+QPushButton#icon[small="true"] {{ font-size: 13px; min-width: 32px; max-width: 32px; min-height: 32px; }}
+QPushButton#icon:hover {{ background: {p.soft}; }}
+QPushButton#icon:checked {{ background: {p.accent}; color: {p.on_accent}; }}
+QPushButton#link {{ background: transparent; color: {p.accent}; text-decoration: underline; font-size: 15px;
+    padding: 5px 4px; margin-left: -4px; border-radius: 6px; }}
+QPushButton#link:hover {{ color: {p.text}; }}
+#choices {{ background: {p.soft}; border-radius: 9px; }}
+QPushButton#choice {{ background: transparent; padding: 7px 10px; border-radius: 7px; }}
+QPushButton#choice:checked {{ background: {p.accent}; color: {p.on_accent}; font-weight: 600; }}
+QRadioButton {{ background: {p.soft}; border: 2px solid {p.soft}; border-radius: 10px; padding: 13px 16px; spacing: 12px;
+    font-size: 15px; }}
+QRadioButton:checked {{ background: {p.surface}; border-color: {p.accent}; }}
+QRadioButton:focus {{ border-color: {p.text}; }}
+QRadioButton::indicator {{ width: 14px; height: 14px; border: 2px solid {p.line}; border-radius: 9px; }}
+QRadioButton::indicator:checked {{ width: 8px; height: 8px; border: 5px solid {p.accent}; background: {p.on_accent}; }}
+QComboBox {{ background: {p.soft}; border: 2px solid {p.soft}; border-radius: 8px; padding: 5px 10px; min-height: 20px; }}
+QComboBox:hover {{ background: {_mix(p.soft, p.text, 0.08)}; }}
+QComboBox:focus {{ border-color: {p.text}; }}
+QComboBox::drop-down {{ border: none; width: 28px; }}
+QComboBox::down-arrow {{ image: url("{arrow}"); width: 12px; height: 12px; }}
+QComboBox QAbstractItemView {{ background: {p.surface}; border: 1px solid {p.line}; outline: none;
     selection-background-color: {p.accent}; selection-color: {p.on_accent}; }}
-QComboBox QAbstractItemView::item {{ min-height: 30px; padding-left: 10px; }}
-QCheckBox {{ spacing: 10px; padding: 4px 2px; border: 2px solid transparent; border-radius: 6px; }}
-QCheckBox:focus, QSlider:focus {{ border: 2px solid {p.text}; border-radius: 6px; }}
-QCheckBox::indicator {{ width: 18px; height: 18px; border: 2px solid {p.line}; border-radius: 5px; }}
-QCheckBox::indicator:hover {{ border-color: {p.text}; }}
-QCheckBox::indicator:checked {{ background: {p.accent}; border-color: {p.accent}; image: url("{check}"); }}
-QSlider {{ min-height: 28px; border: 2px solid transparent; }}
+QComboBox QAbstractItemView::item {{ min-height: 32px; padding-left: 8px; }}
+QSlider {{ min-height: 28px; border: 2px solid transparent; border-radius: 6px; }}
+QSlider:focus {{ border-color: {p.text}; }}
 QSlider::groove:horizontal {{ height: 4px; background: {p.line}; border-radius: 2px; }}
 QSlider::sub-page:horizontal {{ background: {p.accent}; border-radius: 2px; }}
-QSlider::handle:horizontal {{ width: 14px; margin: -9px 0; background: {p.accent}; border: 2px solid {p.ground}; border-radius: 9px; }}
-QMenu, QToolTip {{ background: {p.surface}; border: 1px solid {p.line}; }}
-QMenu::item {{ padding: 6px 24px; }}
+QSlider::handle:horizontal {{ width: 16px; margin: -8px 0; background: {p.accent}; border: 2px solid {p.surface}; border-radius: 10px; }}
+QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
+QScrollBar:vertical {{ background: transparent; width: 8px; }}
+QScrollBar::handle:vertical {{ background: {p.line}; border-radius: 4px; min-height: 32px; }}
+QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page {{ background: none; height: 0; }}
+QMenu, QToolTip {{ background: {p.surface}; border: 1px solid {p.line}; padding: 4px; }}
+QMenu::item {{ padding: 7px 24px; border-radius: 4px; }}
 QMenu::item:selected {{ background: {p.accent}; color: {p.on_accent}; }}
 """
+
+
+def _mix(a: str, b: str, amount: float) -> str:
+    first, second = QColor(a), QColor(b)
+    pairs = ((first.red(), second.red()), (first.green(), second.green()), (first.blue(), second.blue()))
+    return QColor(*(round(x + (y - x) * amount) for x, y in pairs)).name()
 
 
 def announce(widget: QWidget, text: str) -> None:
@@ -175,7 +204,7 @@ def announce(widget: QWidget, text: str) -> None:
 
 
 def state_icon(state: ControlState) -> QIcon:
-    """Un dibujo distinto por estado, no solo un color: el guante, dos barras, un aro o un aspa."""
+    """Un dibujo distinto por estado, no solo un color: la mano, dos barras, un aro o un aspa."""
     icon = QIcon()
     for side in (16, 24, 32, 64, 256):
         pixmap = QPixmap(side, side)
@@ -189,20 +218,21 @@ def state_icon(state: ControlState) -> QIcon:
 
 
 def _paint_icon(painter: QPainter, state: ControlState) -> None:
-    painter.setPen(QPen(QColor(YELLOW), 2))  # se tiene que ver en una barra clara y en una oscura
-    painter.setBrush(QColor(PINE))
+    """Blanco sobre verde: se ve en una barra clara y en una oscura."""
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.setBrush(QColor(LIGHT.accent))
     painter.drawRoundedRect(QRectF(1, 1, 62, 62), 14, 14)
-    pen = QPen(QColor(YELLOW), 9)
+    pen = QPen(QColor("#FFFFFF"), 8)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     painter.setPen(pen)
     painter.setBrush(Qt.BrushStyle.NoBrush)
     if state is ControlState.TRACKING:
-        paint_glove(painter, QRectF(12, 5, 40, 54), GlovePose.pointing(), YELLOW, PINE)
+        paint_hand(painter, QRectF(8, 7, 48, 52), Pose.POINT, Ink("#FFFFFF"))
     elif state is ControlState.FAILED:
         painter.drawLine(21, 21, 43, 43)
         painter.drawLine(43, 21, 21, 43)
     elif state in (ControlState.PAUSED, ControlState.YIELDED_TO_MOUSE):
-        painter.drawLine(23, 20, 23, 44)
-        painter.drawLine(41, 20, 41, 44)
+        painter.drawLine(24, 21, 24, 43)
+        painter.drawLine(40, 21, 40, 43)
     else:
-        painter.drawEllipse(QRectF(17, 17, 30, 30))
+        painter.drawEllipse(QRectF(18, 18, 28, 28))

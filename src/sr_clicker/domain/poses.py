@@ -62,6 +62,7 @@ class FistScroller:
     power: float = 1.3  # despacio cerca y deprisa lejos
     top: float = 20.0
     step: int = 30  # cuartos de paso: suave sin mandar cientos de avisos
+    inverted: bool = False  # subir el puño baja por la página, como al arrastrarla en un móvil
     _since: float | None = field(default=None, init=False)
     _seen: float = field(default=-math.inf, init=False)
     _origin: float | None = field(default=None, init=False)
@@ -101,7 +102,7 @@ class FistScroller:
         speed = min(self.top, self.gain * far**self.power)
         if far == 0.0:
             self._owed = 0.0
-        self._owed += math.copysign(speed * NOTCH * min(elapsed, 0.1), palms)
+        self._owed += math.copysign(speed * NOTCH * min(elapsed, 0.1), -palms if self.inverted else palms)
         units = math.trunc(self._owed / self.step) * self.step
         self._owed -= units
         return units
@@ -130,7 +131,6 @@ class RockSwitch:
     _held: float | None = field(default=None, init=False)
     _wrist: ImagePoint | None = field(default=None, init=False)
     _blind: bool = field(default=True, init=False)  # en el fotograma anterior no se veía la mano
-    _back: bool = field(default=False, init=False)
     _done: bool = field(default=True, init=False)  # al empezar, los dedos pueden estar ya arriba
     _claims: bool = field(default=False, init=False)
 
@@ -139,14 +139,9 @@ class RockSwitch:
         """Los dedos levantados son de este gesto, no un clic."""
         return self._claims
 
-    @property
-    def back(self) -> bool:
-        """Se ve el dorso, sea cual sea la postura."""
-        return self._back
-
     def reset(self) -> None:
         self._other = self._off = self._held = self._wrist = None
-        self._usual, self._done, self._claims, self._blind, self._back = 0, True, False, True, False
+        self._usual, self._done, self._claims, self._blind = 0, True, False, True
 
     def update(
         self, fingers: FingerState | None, hand: HandObservation | None, now: float, pressing: bool = False
@@ -165,13 +160,13 @@ class RockSwitch:
             self._learn(side if clear else 0, now)
         else:
             self._other = None
-        self._back = hand is not None and side != 0 and self._is_back(side, hand)
-        self._claims = up and (self._back or side == 0)  # girándola, el meñique tampoco es un clic
+        back = hand is not None and side != 0 and self._is_back(side, hand)
+        self._claims = up and (back or side == 0)  # girándola, el meñique tampoco es un clic
         if fingers is not None and self._blind:
             self._off = now  # lo que se tardó en verla no cuenta como haber soltado la postura
         self._blind = fingers is None
         fired = False
-        if up and self._back and clear and not pressing:
+        if up and back and clear and not pressing:
             self._off = None
             self._held = now if self._held is None else self._held
             if not self._done and now - self._held >= self.hold_s:

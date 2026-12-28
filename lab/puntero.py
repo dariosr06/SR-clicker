@@ -55,6 +55,7 @@ from sr_clicker.domain.pointer import MoveTo, PointerCommand, PointerController
 from sr_clicker.domain.result import Err
 from sr_clicker.domain.smoothing import PointSmoother
 from sr_clicker.infrastructure.camera import OpenCvCamera
+from sr_clicker.infrastructure.camera_names import camera_names
 from sr_clicker.infrastructure.hand_tracker import MediaPipeHandTracker
 from sr_clicker.infrastructure.windows_input import GlobalHotkey, WindowsPointer, use_real_pixels
 
@@ -265,13 +266,18 @@ def main() -> int:
     analizador.add_argument("--sin-clics", action="store_true", help="solo mover")
     args = analizador.parse_args()
 
+    nombres = camera_names()
+    if not 0 <= args.indice < len(nombres):
+        print(f"No hay cámara {args.indice}. Conectadas: {', '.join(nombres) or 'ninguna'}", file=sys.stderr)
+        return 1
     use_real_pixels()
     puntero = WindowsPointer()
     pantalla = puntero.screen_size()
     if isinstance(pantalla, Err):
         print(pantalla.message, file=sys.stderr)
         return 1
-    camara = OpenCvCamera(args.indice, backend=BACKENDS[args.backend])
+    camara = OpenCvCamera(backend=BACKENDS[args.backend])
+    camara.choose(nombres[args.indice])
     banco: list[Banco] = []  # la tecla se registra antes de que haya nada que pausar
     tecla = GlobalHotkey(lambda: banco[0].bucle.toggle() if banco else None)
     registrada = tecla.start()

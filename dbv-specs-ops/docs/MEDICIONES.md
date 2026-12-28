@@ -236,6 +236,14 @@ Sin cámara: la grabación de Dario del 26-12 (1917 fotogramas, 66 s) con sus ti
 - Dibujar una actualización, con imagen de 1280×720 y la mano: 4,0 ms de mediana y 5,1 de P95. Se hace unas 30 veces por segundo, en el hilo de la ventana.
 - Memoria de la aplicación completa: 252 MB, como antes.
 
+**Segundo rediseño, el mismo día** (la cámara a toda la ventana y las líneas de la mano):
+
+- Dibujar una actualización: 8 ms de mediana y entre 11 y 23 de P95, en cuatro pasadas. Es el doble que antes, porque la imagen es más grande; caben en los 33 ms que hay entre una y otra.
+- Memoria: 260 MB. Leer los nombres de las cámaras: unos 35 ms, sin encenderlas.
+- Grabación de 66 s: sin cambios, 16/16, 32/32 y 48/48 clics, y 0 giros de rueda y 0 vistas de tareas sin querer.
+- Aplicación entera con el modelo real y la foto del puño: con el mismo movimiento, +2040 unidades de rueda en el sentido normal y -2040 invertido; al abrir la mano, se para.
+- Calibración entera con una foto movida: 1 px de error en el centro. Todo esto, sin cámara ni ratón reales.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

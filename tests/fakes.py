@@ -31,7 +31,10 @@ class FakeSource:
     def __init__(self, clock) -> None:
         self.clock, self.n = clock, 0
         self.available, self.reads, self.frozen = True, True, False
-        self.closed = 0
+        self.closed, self.wanted = 0, ""
+
+    def choose(self, name: str) -> None:
+        self.wanted = name
 
     def open(self):
         return Ok(None) if self.available else Err("sin cámara")

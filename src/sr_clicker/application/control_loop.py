@@ -78,7 +78,7 @@ class UiSnapshot:
     scrolling: bool
     pointing: Sighting
     fingers: FingerState | None  # los levantados, si se ve la mano
-    back: bool  # se le ve el dorso
+    other_gesture: bool  # esos dedos son el gesto del dorso, no un clic
 
 
 class ControlLoop:
@@ -105,6 +105,7 @@ class ControlLoop:
         self._lock = threading.RLock()  # protege `_controller`
         self._active, self._stopping = threading.Event(), threading.Event()
         self._calibrating = threading.Event()
+        self._switching = threading.Event()
         self._seen = Sighting()
         self._bindings: Bindings = DEFAULT_BINDINGS
         self._threads: list[threading.Thread] = []
@@ -146,6 +147,12 @@ class ControlLoop:
         closing.join(timeout=3)
         self._pointer.release_all()
 
+    def use_camera(self, name: str) -> None:
+        """Cambia de cámara, también en marcha. Queda en pausa. @spec REQ-22"""
+        self._source.choose(name)
+        self._switching.set()
+        self._pause()
+
     def toggle(self) -> None:
         """La tecla de pausa. Calibrando, cancela. @spec REQ-06"""
         surprised = self._clock() - self._stopped_itself_at < self._limits.surprise_s
@@ -181,10 +188,10 @@ class ControlLoop:
             self._controller.gestures = GestureInterpreter(self._bindings) if enabled else None
         self._pointer.release_all()
 
-    def set_gestures(self, scroll: bool, task_view: bool) -> None:
+    def set_gestures(self, scroll: bool, task_view: bool, scroll_inverted: bool = False) -> None:
         """@spec REQ-19, REQ-20"""
         with self._lock:
-            self._controller.scroller = FistScroller() if scroll else None
+            self._controller.scroller = FistScroller(inverted=scroll_inverted) if scroll else None
             self._controller.rock = RockSwitch() if task_view else None
 
     def start_calibration(self) -> Result[None]:
@@ -241,7 +248,7 @@ class ControlLoop:
             controlling and scroller is not None and scroller.active,
             self._seen,
             self._controller.raised if hand is not None else None,
-            hand is not None and (rock.back if rock is not None else hand.palm_to_camera() < -0.3),
+            hand is not None and rock is not None and rock.claims,
         )
 
     # --- Pausa y fallos ---
@@ -305,9 +312,13 @@ class ControlLoop:
 
     def capture_step(self) -> None:
         """Abre la cámara o procesa un fotograma."""
+        if self._switching.is_set():
+            self._switching.clear()
+            self._forget_camera()
         if not self._opened:
             opened = self._source.open()
-            self._opened, self._opened_at, self._new_at = isinstance(opened, Ok), self._clock(), None
+            self._opened_at, self._new_at = self._clock(), None
+            self._opened = isinstance(opened, Ok)  # lo último: el vigilante mira los otros dos
             if isinstance(opened, Err):
                 self._lose_camera(opened.message)
                 self._stopping.wait(self._limits.retry_s)
@@ -321,9 +332,18 @@ class ControlLoop:
             else:
                 self._stopping.wait(0.01)
 
+    def _forget_camera(self) -> None:
+        """La siguiente empieza de cero: ni la imagen ni los fallos de la anterior valen."""
+        self._camera_ok, self._fresh = False, 0
+        self._pause()  # se pudo activar entre medias
+        self._reopen()
+        self._camera_lost, self._notice = False, ""
+        self._frame, self._sample, self._hand, self._fps = None, None, None, 0.0
+
     def _reopen(self) -> None:
-        self._source.close()
+        """Cerrar puede tardar: antes de empezar, el vigilante deja de esperar imágenes de ella."""
         self._opened = False
+        self._source.close()
 
     def _silent(self) -> bool:
         """¿Lleva demasiado sin una imagen nueva?"""

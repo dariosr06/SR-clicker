@@ -91,6 +91,7 @@ class GestureInterpreter {
   block(finger)
 }
 class FistScroller {
+  inverted: bool
   active: bool
   update(hand, now): int
   reset()

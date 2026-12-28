@@ -7,10 +7,14 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 ### Añadido
 
 - Tema claro, oscuro o el del PC.
-- Un guante dibujado que imita tu mano y dice qué hace cada dedo.
+- Pantalla de inicio: se elige la cámara por su nombre y se pulsa «Empezar». Hasta entonces está apagada.
+- «Cómo se usa»: una página con todos los gestos y lo que hacen con tus ajustes.
+- El desplazamiento con el puño se puede invertir.
+- Las líneas de tu mano sobre la imagen; el dedo que hace clic se ilumina y dice qué hace.
+- Cambiar de cámara desde Ajustes.
 - Puño cerrado con la palma a la cámara: subirlo o bajarlo desplaza la página mientras siga cerrado.
 - Gesto de rock (índice y meñique) con el dorso de la mano hacia la cámara: Windows+Tab.
-- Los dos se encienden y apagan en «Gestos…», la ventana que antes se llamaba «Dedos…».
+- Los dos se encienden y apagan en Gestos.
 - Dominio del puntero (`src/sr_clicker/domain`): zona, calibración de cuatro esquinas, suavizado, pose de señalar, cesión al ratón y estados, con sus tests.
 - Calibración guiada: cuatro esquinas y una comprobación en el centro.
 - Cada dedo (pulgar, corazón y meñique) hace la acción que se elija: clic izquierdo, doble, derecho, central o nada.
@@ -23,7 +27,8 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
-- Ventana, calibración, diálogo de gestos e iconos rediseñados.
+- Aplicación rediseñada: la cámara ocupa toda la ventana, con una barra abajo y los ajustes en un panel.
+- La calibración se une al nombre de la cámara. Las guardadas antes valen para la primera de la lista.
 - El doble clic ya no exige ir deprisa ni tener el pulso firme: hasta un segundo entre toques.
 - MediaPipe pasa de la 1.5.0 a la 0.10.21, porque la nueva envía estadísticas de uso a Google. Un test vigila que no vuelva a pasar.
 

@@ -20,6 +20,7 @@ from sr_clicker.application.ports import Frame
 from sr_clicker.domain.hand import Handedness
 from sr_clicker.domain.result import Err, Ok
 from sr_clicker.infrastructure import camera as cam
+from sr_clicker.infrastructure.camera_names import camera_names, tell_apart
 from sr_clicker.infrastructure import hand_tracker as ht
 
 ROOT = Path(__file__).resolve().parent.parent.parent
@@ -48,12 +49,38 @@ class FakeCapture:
         self.released = True
 
 
+def test_abre_la_camara_por_su_nombre_aunque_cambie_de_numero(monkeypatch) -> None:
+    """@spec REQ-22"""
+    opened, plugged = [], ["Iriun", "Portátil"]
+    monkeypatch.setattr(cam.cv2, "VideoCapture", lambda index, _backend: opened.append(index) or FakeCapture(True, []))
+    camera = cam.OpenCvCamera(names=lambda: tuple(plugged))
+    camera.open()  # sin elegir, la primera
+    camera.choose("Portátil")
+    camera.open()
+    plugged.insert(0, "Nueva")
+    camera.open()
+    assert opened == [0, 1, 2]
+    plugged.remove("Portátil")
+    assert camera.open().message == cam.NOT_THERE.format("Portátil") and len(opened) == 3
+
+
+def test_nombres_de_camaras_iguales() -> None:
+    assert tell_apart(["Web", "Iriun", "Web", "Web"]) == ("Web", "Iriun", "Web (2)", "Web (3)")
+
+
+def test_lee_los_nombres_de_windows_muchas_veces() -> None:
+    """De verdad, sin encender ninguna; repetido, por si se libera mal la memoria. @spec REQ-22"""
+    first = camera_names()
+    assert all(isinstance(name, str) and name for name in first)
+    assert all(camera_names() == first for _ in range(5))
+
+
 def test_camara_abre_lee_avisa_y_se_puede_reabrir(monkeypatch) -> None:
     """@spec REQ-01"""
     captures = [FakeCapture(True, [BLACK]), FakeCapture(True, [BLACK])]
     first = captures[0]
     monkeypatch.setattr(cam.cv2, "VideoCapture", lambda *_: captures.pop(0))
-    camera = cam.OpenCvCamera()
+    camera = cam.OpenCvCamera(names=tuple)
     assert isinstance(camera.next_frame(), Err)  # sin abrir
     assert isinstance(camera.open(), Ok)
     assert first.settings[cv2.CAP_PROP_FRAME_WIDTH] == 1280
@@ -69,7 +96,7 @@ def test_si_no_abre_dice_por_que(monkeypatch, denied, message) -> None:
     """@spec REQ-01"""
     monkeypatch.setattr(cam.cv2, "VideoCapture", lambda *_: FakeCapture(False, []))
     monkeypatch.setattr(cam, "camera_denied", lambda: denied)
-    assert cam.OpenCvCamera().open().message == message
+    assert cam.OpenCvCamera(names=tuple).open().message == message
 
 
 def found(*hands: tuple[str, float, float]):

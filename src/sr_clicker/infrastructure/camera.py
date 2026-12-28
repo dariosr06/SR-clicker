@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import time
 import winreg
+from collections.abc import Callable
 
 import cv2
 
 from ..application.ports import Frame
 from ..domain.result import Err, Ok, Result
+from .camera_names import camera_names
 
 _CONSENT = r"SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\webcam"
 CANNOT_OPEN = (
@@ -25,6 +27,7 @@ DENIED = (
     "Windows tiene bloqueada la cámara. Permítela en Configuración > Privacidad y seguridad > "
     "Cámara, también para las aplicaciones de escritorio."
 )
+NOT_THERE = "No encuentro la cámara «{}». Conéctala o elige otra en Ajustes."
 NO_IMAGE = "La cámara ha dejado de dar imagen. Comprueba que sigue conectada."
 
 
@@ -47,13 +50,30 @@ def camera_denied() -> bool:
 class OpenCvCamera:
     """DirectShow va mejor que Media Foundation con Iriun (docs/MEDICIONES.md)."""
 
-    def __init__(self, index: int = 0, size: tuple[int, int] = (1280, 720), backend: int = cv2.CAP_DSHOW):
-        self._index, self._size, self._backend = index, size, backend
+    def __init__(
+        self,
+        size: tuple[int, int] = (1280, 720),
+        backend: int = cv2.CAP_DSHOW,
+        names: Callable[[], tuple[str, ...]] = camera_names,
+    ) -> None:
+        self._size, self._backend, self._names = size, backend, names
+        self._wanted = ""
         self._capture: cv2.VideoCapture | None = None
 
+    def choose(self, name: str) -> None:
+        """@spec REQ-22"""
+        self._wanted = name
+
     def open(self) -> Result[None]:
+        """Busca el número cada vez: cambia al conectar o quitar otra cámara. @spec REQ-22"""
         self.close()
-        capture = cv2.VideoCapture(self._index, self._backend)
+        names, wanted = self._names(), self._wanted
+        missing = bool(wanted) and wanted not in names
+        index = names.index(wanted) if wanted and not missing else 0
+        return Err(NOT_THERE.format(wanted)) if missing else self._open(index)
+
+    def _open(self, index: int) -> Result[None]:
+        capture = cv2.VideoCapture(index, self._backend)
         result: Result[None] = Ok(None)
         if capture.isOpened():
             capture.set(cv2.CAP_PROP_FRAME_WIDTH, self._size[0])
