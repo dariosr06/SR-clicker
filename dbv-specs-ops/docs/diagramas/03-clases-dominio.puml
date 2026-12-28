@@ -132,6 +132,7 @@ class Reacquisition {
 }
 class PointerController {
   mapper: PointerMapper
+  raised: FingerState | None
   handle(e: ControlEvent): ControlState
   update(hand, cursor, now): PointerCommand
 }

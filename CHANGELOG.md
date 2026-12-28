@@ -6,6 +6,8 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Añadido
 
+- Tema claro, oscuro o el del PC.
+- Un guante dibujado que imita tu mano y dice qué hace cada dedo.
 - Puño cerrado con la palma a la cámara: subirlo o bajarlo desplaza la página mientras siga cerrado.
 - Gesto de rock (índice y meñique) con el dorso de la mano hacia la cámara: Windows+Tab.
 - Los dos se encienden y apagan en «Gestos…», la ventana que antes se llamaba «Dedos…».
@@ -21,6 +23,7 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Cambiado
 
+- Ventana, calibración, diálogo de gestos e iconos rediseñados.
 - El doble clic ya no exige ir deprisa ni tener el pulso firme: hasta un segundo entre toques.
 - MediaPipe pasa de la 1.5.0 a la 0.10.21, porque la nueva envía estadísticas de uso a Google. Un test vigila que no vuelva a pasar.
 

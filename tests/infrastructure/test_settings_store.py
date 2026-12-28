@@ -12,7 +12,7 @@ import json
 
 import pytest
 
-from sr_clicker.application.settings import CalibrationProfile, Settings
+from sr_clicker.application.settings import Appearance, CalibrationProfile, Settings
 from sr_clicker.domain.geometry import ActiveZone, ImagePoint
 from sr_clicker.domain.gestures import Finger, FingerAction
 from sr_clicker.domain.result import Err, Ok
@@ -27,6 +27,7 @@ MINE = Settings(
     CalibrationProfile(CORNERS, "0", (1280, 720)),
     scroll=False,
     task_view=False,
+    appearance=Appearance.DARK,
 )
 
 
@@ -59,6 +60,8 @@ def test_un_fichero_danado_no_impide_arrancar(path, content) -> None:
         ("clics", 1),
         ("desplazar", 0),
         ("vista_tareas", "no"),
+        ("tema", "FUCSIA"),
+        ("tema", ["DARK"]),
         ("dedos", {"THUMB": "VOLAR"}),
         ("dedos", [1]),
         ("calibracion", {"esquinas": [[0, 0]] * 4, "camara": "0", "imagen": [1, 1]}),
@@ -73,7 +76,7 @@ def test_un_ajuste_estropeado_no_arrastra_a_los_demas(path, key, bad) -> None:
     path.write_text(json.dumps(raw | {key: bad}), encoding="utf-8")
     field = {
         "zona": "zone", "espejo": "mirror", "clics": "clicks", "dedos": "bindings",
-        "calibracion": "calibration", "desplazar": "scroll", "vista_tareas": "task_view",
+        "calibracion": "calibration", "desplazar": "scroll", "vista_tareas": "task_view", "tema": "appearance",
     }  # fmt: skip
     loaded, usual = store.load(), Settings()
     for name in field.values():

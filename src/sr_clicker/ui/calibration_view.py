@@ -18,8 +18,9 @@ from ..application.settings import CalibrationProfile
 from ..domain.control import ControlState
 from ..domain.geometry import ScreenNorm
 from ..domain.result import Err
+from .glove import PINE, YELLOW
 from .preview import PreviewView
-from .theme import ACCENT, NEUTRAL, ON_SURFACE, OUTLINE, SUCCESS, announce
+from .theme import announce, palette
 
 NAMES = ("arriba a la izquierda", "arriba a la derecha", "abajo a la derecha", "abajo a la izquierda")
 CORNER_TEXT = "Mueve la mano hasta el sitio cómodo que será esta esquina y mantén el dedo quieto."
@@ -40,7 +41,7 @@ class CalibrationView(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setWindowTitle("Calibrar SR Clicker")
         self.setGeometry(QGuiApplication.primaryScreen().geometry())  # la que controla el puntero
-        self.title, self.text, self.hint = self._label("state"), self._label(""), self._label("secondary")
+        self.title, self.text, self.hint = self._label("title"), self._label(""), self._label("secondary")
         self.preview = PreviewView()
         self.preview.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.preview.setAccessibleDescription("")
@@ -74,7 +75,7 @@ class CalibrationView(QWidget):
         label.setObjectName(name)
         label.setWordWrap(True)
         label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        label.setMinimumHeight(28)
+        label.setMinimumHeight(28 if name == "title" else 56)  # dos líneas: el aviso cambia a mitad de esquina
         return label
 
     # --- Avanzar ---
@@ -166,15 +167,20 @@ class CalibrationView(QWidget):
             radius = s.max_error_px * self.width() / s.screen.width
         middle = self.target_at(s.target)
         ring = QRectF(middle.x() - radius, middle.y() - radius, 2 * radius, 2 * radius)
-        painter.setPen(QPen(QColor(OUTLINE), 6))
+        p = palette()
+        painter.setPen(QPen(QColor(p.line), 8))
         painter.drawEllipse(ring)
-        painter.setPen(QPen(QColor(SUCCESS), 6))
-        painter.drawArc(ring, 90 * 16, -round(s.progress * 360 * 16))
-        painter.setPen(QPen(QColor(NEUTRAL), 2))
-        painter.setBrush(QColor(ON_SURFACE))
+        pen = QPen(QColor(p.accent), 8)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        painter.setPen(pen)
+        if s.progress > 0:  # con los extremos redondos, un arco de cero pinta un punto
+            painter.drawArc(ring, 90 * 16, -round(s.progress * 360 * 16))
+        painter.setPen(QPen(QColor(p.ground), 2))
+        painter.setBrush(QColor(p.text))
         painter.drawEllipse(middle, 5, 5)
         if s.pointer is not None:
-            painter.setBrush(QColor(ACCENT))
+            painter.setPen(QPen(QColor(PINE), 3))
+            painter.setBrush(QColor(YELLOW))
             painter.drawEllipse(self.target_at(s.pointer), 12, 12)
 
     # --- Salir ---

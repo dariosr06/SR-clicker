@@ -4,7 +4,7 @@
 * **Objetivo**: mover el puntero de Windows con el dedo índice ante una cámara, sentado en el escritorio.
 * **Estado actual**: F1 hecha y F2 a medias: cámara, modelo, puntero y bucle funcionan; la calibración y los dedos se eligen en la ventana; faltan los demás ajustes.
 * **Última decisión técnica**: v0.1 entera en Python, con MediaPipe oficial. Clics con pulgar y meñique en v0.2.
-* **Próximo paso**: que Dario pruebe el puño y el gesto de rock; después, rediseño visual con tema claro, oscuro y del PC. Luego F2.7.
+* **Próximo paso**: que Dario pruebe el gesto de rock con el dorso y el aspecto nuevo. Luego LinkedIn, F2.7 y la tienda.
 
 ## Checklist de Tareas
 

@@ -14,33 +14,15 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..domain.gestures import DEFAULT_BINDINGS, Bindings, Finger, FingerAction
+from .glove import GlovePose
+from .glove_view import ACTIONS, FINGERS, GloveView
 
-FINGERS = {Finger.THUMB: "Pulgar", Finger.MIDDLE: "Corazón", Finger.PINKY: "Meñique"}
-ACTIONS: dict[FingerAction | None, str] = {
-    None: "Nada",
-    FingerAction.LEFT_CLICK: "Clic izquierdo",
-    FingerAction.DOUBLE_CLICK: "Doble clic",
-    FingerAction.RIGHT_CLICK: "Clic derecho",
-    FingerAction.MIDDLE_CLICK: "Botón central",
-}
-EXPLANATION = (
-    "Levantar el dedo hace la acción y mantenerlo levantado sirve para arrastrar. El índice siempre "
-    "mueve el puntero y el anular tiene que estar doblado. Un dedo con «Doble clic» "
-    "lo hace de una vez, sin dar dos toques."
-)
-SCROLL = "&Puño cerrado: desplazar al subirlo o bajarlo"
-TASK_VIEW = "Gesto de &rock: ver todas las ventanas (Windows+Tab)"
-HAND_HINT = (
-    "El puño, con la palma hacia la cámara. El gesto de rock, índice y meñique levantados, "
-    "enseñando el dorso de la mano: así no se confunde con el clic del meñique."
-)
+EXPLANATION = "Con el índice extendido, levanta otro dedo para hacer clic. Si lo mantienes levantado, arrastras."
+SCROLL = "&Desplazar con el puño"
+SCROLL_HOW = "Cierra el puño con la palma hacia la cámara y súbelo o bájalo. Ábrelo para parar."
+TASK_VIEW = "Ver todas las &ventanas"
+TASK_VIEW_HOW = "Levanta índice y meñique enseñando el dorso de la mano. Hace Windows+Tab una vez."
 MIDDLE_WARNING = "Con el corazón es más fácil que otro gesto, como teclear, parezca que señalas."
-
-
-def describe(bindings: Bindings) -> str:
-    """«Pulgar: clic izquierdo», una línea por dedo que hace algo."""
-    used = [f"{name}: {ACTIONS[bindings[f]].lower()}" for f, name in FINGERS.items() if bindings.get(f)]
-    return "\n".join(used) or "Ningún dedo hace clic."
 
 
 def advice(bindings: Bindings) -> str:
@@ -65,10 +47,11 @@ class FingersDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Qué hace cada gesto")
-        self.setMinimumWidth(460)
+        self.setMinimumWidth(560)
         page = QVBoxLayout(self)
         page.setContentsMargins(24, 24, 24, 24)
-        page.setSpacing(16)
+        page.setSpacing(12)
+        page.addWidget(self._text("Dedos", "subtitle"))
         page.addWidget(self._text(EXPLANATION))
         grid = QGridLayout()
         grid.setSpacing(8)
@@ -85,18 +68,20 @@ class FingersDialog(QDialog):
             grid.addWidget(label, row, 0)
             grid.addWidget(choice, row, 1)
             self.choices[finger] = choice
-        page.addLayout(grid)
-        self.advice = self._text("")
-        self.advice.setMinimumHeight(3 * self.advice.fontMetrics().lineSpacing())  # sin saltos al cambiar
+        self.glove = GloveView()
+        fingers = QHBoxLayout()
+        fingers.setSpacing(16)
+        fingers.addLayout(grid, 1)
+        fingers.addWidget(self.glove)
+        page.addLayout(fingers)
+        self.advice = self._text("", "secondary")
+        self.advice.setMinimumHeight(2 * self.advice.fontMetrics().lineSpacing())  # sin saltos al cambiar
         page.addWidget(self.advice)
-        self.scroll, self.task_view = QCheckBox(SCROLL), QCheckBox(TASK_VIEW)
-        for box, on in ((self.scroll, scroll), (self.task_view, task_view)):
-            box.setAccessibleName(box.text().replace("&", ""))
-            box.setChecked(on)
-            box.toggled.connect(self._gestures_chosen)
-            page.addWidget(box)
-        page.addWidget(self._text(HAND_HINT))
-        self.reset = QPushButton("&Valores por defecto")
+        page.addWidget(self._text("Mano entera", "subtitle"))
+        self.scroll = self._gesture(page, SCROLL, SCROLL_HOW, GlovePose(), scroll)
+        self.task_view = self._gesture(page, TASK_VIEW, TASK_VIEW_HOW, GlovePose(index=1, pinky=1, back=True), task_view)
+        page.addSpacing(8)
+        self.reset = QPushButton("Valores &por defecto")
         self.reset.setAutoDefault(False)
         self.reset.clicked.connect(self._restore)
         done = QPushButton("&Cerrar")
@@ -112,8 +97,32 @@ class FingersDialog(QDialog):
         for choice in self.choices.values():
             choice.currentIndexChanged.connect(self._chosen)
 
-    def _text(self, text: str) -> QLabel:
+    def _gesture(self, page: QVBoxLayout, name: str, how: str, pose: GlovePose, on: bool) -> QCheckBox:
+        """Un dibujo de la postura, la casilla y cómo se hace."""
+        picture = GloveView(labelled=False)
+        picture.show_pose(pose)
+        picture.setAccessibleName("")
+        box = QCheckBox(name)
+        box.setAccessibleName(name.replace("&", ""))
+        box.setAccessibleDescription(how)
+        box.setChecked(on)
+        box.toggled.connect(self._gestures_chosen)
+        words = QVBoxLayout()
+        words.setSpacing(2)
+        words.addStretch()
+        words.addWidget(box)
+        words.addWidget(self._text(how, "secondary"))
+        words.addStretch()
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        row.addWidget(picture)
+        row.addLayout(words, 1)
+        page.addLayout(row)
+        return box
+
+    def _text(self, text: str, name: str = "") -> QLabel:
         label = QLabel(text)
+        label.setObjectName(name)
         label.setWordWrap(True)
         label.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
         return label
@@ -125,12 +134,14 @@ class FingersDialog(QDialog):
             choice.setCurrentIndex(order.index(bindings.get(finger)))
             choice.blockSignals(False)
         self.advice.setText(advice(bindings))
+        self.glove.show_bindings(bindings)
 
     def _chosen(self) -> None:
         # Por posición: Qt no garantiza devolver el mismo objeto que se guardó en la lista.
         order = list(ACTIONS)
         bindings = {finger: order[choice.currentIndex()] for finger, choice in self.choices.items()}
         self.advice.setText(advice(bindings))
+        self.glove.show_bindings(bindings)
         self.changed.emit(bindings)
 
     def _gestures_chosen(self) -> None:

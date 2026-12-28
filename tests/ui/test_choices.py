@@ -14,7 +14,7 @@ import pytest
 from fakes import FRAME, SCREEN, MemoryStore, Rig
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QComboBox
+from PySide6.QtWidgets import QAbstractButton, QApplication, QComboBox
 
 from sr_clicker.application.settings import CalibrationProfile, Settings
 from sr_clicker.domain.control import ControlState
@@ -24,7 +24,8 @@ from sr_clicker.domain.hand import Handedness
 from sr_clicker.domain.mapping import HomographyMapper, ZoneMapper
 from sr_clicker.infrastructure import windows_input as win
 from sr_clicker.ui import app as app_module
-from sr_clicker.ui.fingers_dialog import ACTIONS, FingersDialog, advice
+from sr_clicker.ui.fingers_dialog import FingersDialog, advice
+from sr_clicker.ui.glove_view import ACTIONS
 from sr_clicker.ui.main_window import OTHER_CAMERA, MainWindow
 
 A = FingerAction
@@ -54,7 +55,7 @@ def test_cambiar_un_dedo_vale_al_momento(bench, dialog, hand) -> None:
     assert rig.pointer.held == {MouseButton.RIGHT}
     pick(dialog, Finger.THUMB, None)  # con el botón pulsado: no se queda enganchado
     assert rig.pointer.held == set()
-    assert "Pulgar" not in window.fingers_text.text()
+    assert "Pulgar" not in window.glove.accessibleDescription()
 
 
 def test_avisa_de_dedos_repetidos_y_vuelve_a_lo_de_siempre(bench, dialog) -> None:
@@ -105,6 +106,20 @@ def test_el_aviso_nombra_el_dedo_que_hay_que_bajar(bench, hand) -> None:
     rig.run(replace(hand(pinky=1.8), handedness=Handedness.LEFT), 10)  # con la palma
     window.refresh()
     assert window.notice.text() == "Baja el meñique para poder hacer clic."
+
+
+def test_el_guante_del_dialogo_ensena_lo_elegido(dialog) -> None:
+    """Aquí no hay temporizador que termine el movimiento. @spec REQ-18"""
+    assert (dialog.glove._pose.thumb, dialog.glove._pose.pinky) == (1, 1)
+    pick(dialog, Finger.PINKY, None)
+    pick(dialog, Finger.MIDDLE, A.DOUBLE_CLICK)
+    assert (dialog.glove._pose.middle, dialog.glove._pose.pinky) == (1, 0)
+
+
+def test_ningun_atajo_del_dialogo_se_repite(dialog) -> None:
+    """Repetido, Alt+letra no activa ninguno. @spec RNF-12"""
+    keys = [b.text().split("&")[1][0].lower() for b in dialog.findChildren(QAbstractButton) if "&" in b.text()]
+    assert len(keys) == len(set(keys)) == 4
 
 
 # --- Calibración ---
@@ -238,7 +253,7 @@ def test_lo_elegido_se_guarda_al_cerrar_y_se_usa_al_abrir(qt, monkeypatch) -> No
             assert store.saves == 0  # aún esperando por si hay más cambios
         else:
             assert window.size_slider.value() == 30 and not window.mirror.isChecked()
-            assert window.fingers_text.text() == "Meñique: clic izquierdo"
+            assert window.glove.accessibleDescription() == "Meñique: clic izquierdo"
         application.close()
     assert store.saves == 1
 

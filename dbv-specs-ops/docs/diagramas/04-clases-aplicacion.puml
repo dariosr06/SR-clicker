@@ -14,6 +14,10 @@ package ui {
     show_snapshot(s, window_seen)
   }
   class PreviewView
+  class GloveView {
+    show_bindings(b: Bindings)
+    show_hand(fingers, hand, mirror)
+  }
   class CalibrationView
   class SettingsView
   class TestView
@@ -39,6 +43,7 @@ package application {
     clicks_blocked: tuple[Finger, ...]
     scrolling: bool
     pointing: Sighting
+    fingers: FingerState | None
   }
   class CalibrationSession {
     target: ScreenNorm
@@ -78,6 +83,7 @@ class PointerController
 SrClickerApp *-- MainWindow
 SrClickerApp *-- Tray
 MainWindow *-- PreviewView
+MainWindow *-- GloveView
 MainWindow --> ControlLoop
 Tray ..> UiSnapshot
 MainWindow *-- CalibrationView

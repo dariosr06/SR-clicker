@@ -16,6 +16,7 @@ import pytest  # noqa: E402
 from fakes import Rig  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
+from sr_clicker.application.settings import Appearance  # noqa: E402
 from sr_clicker.ui import theme  # noqa: E402
 from sr_clicker.ui.main_window import MainWindow  # noqa: E402
 
@@ -25,7 +26,8 @@ def qt():
     application = QApplication.instance() or QApplication([])
     application.setQuitOnLastWindowClosed(False)
     application.setStyle("Fusion")
-    application.setStyleSheet(theme.STYLE)
+    theme.follow_system(application)
+    theme.set_appearance(Appearance.DARK)
     return application
 
 

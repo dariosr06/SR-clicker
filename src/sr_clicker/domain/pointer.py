@@ -80,6 +80,11 @@ class PointerController:
     def state(self) -> ControlState:
         return self.machine.state
 
+    @property
+    def raised(self) -> FingerState | None:
+        """Los dedos levantados en el último fotograma."""
+        return self._raised
+
     def handle(self, event: ControlEvent) -> ControlState:
         """Órdenes de fuera: activar, pausar, calibrar o avisar de un fallo.
 

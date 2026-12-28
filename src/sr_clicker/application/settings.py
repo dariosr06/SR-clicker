@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from enum import Enum, auto
 
 from ..domain.geometry import ActiveZone, ImagePoint
 from ..domain.gestures import DEFAULT_BINDINGS, Bindings
@@ -29,6 +30,12 @@ class CalibrationProfile:
         return HomographyMapper.from_corners(self.corners, CORNERS)
 
 
+class Appearance(Enum):
+    SYSTEM = auto()  # el que tenga Windows
+    LIGHT = auto()
+    DARK = auto()
+
+
 @dataclass(frozen=True, slots=True)
 class Settings:
     zone: ActiveZone = ActiveZone()
@@ -38,3 +45,4 @@ class Settings:
     calibration: CalibrationProfile | None = None
     scroll: bool = True  # REQ-19
     task_view: bool = True  # REQ-20
+    appearance: Appearance = Appearance.SYSTEM  # REQ-21

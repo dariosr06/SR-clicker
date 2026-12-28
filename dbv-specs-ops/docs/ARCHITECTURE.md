@@ -76,9 +76,11 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `CalibrationSession` | Objetivos, muestras y validación | REQ-09 |
 | `MetricsRecorder` | Tiempos, temblor y CSV | REQ-11 |
 | `FittsTest` | Prueba de puntería | REQ-11, RNF-03, RNF-04 |
-| `Settings` | Zona, espejo, clics, dedos, calibración y gestos encendidos, siempre validados al cargar | REQ-13, REQ-18, REQ-19, REQ-20 |
+| `Settings` | Zona, espejo, clics, dedos, calibración, gestos encendidos y tema, siempre validados al cargar | REQ-13, REQ-18 a REQ-21 |
 | `CalibrationProfile` | Calibración unida a su cámara y resolución | REQ-09 |
-| `SrClickerApp`, `MainWindow`, `PreviewView`, `CalibrationView`, `FingersDialog`, `Tray` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
+| `SrClickerApp`, `MainWindow`, `PreviewView`, `CalibrationView`, `FingersDialog`, `GloveView`, `Tray` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
+| `Palette`, `set_appearance`, `follow_system` (`ui/theme.py`) | Los dos temas y cuál está puesto | REQ-21, RNF-12 |
+| `GlovePose`, `paint_glove` (`ui/glove.py`) | El dibujo del guante, compartido por la ventana, el diálogo y los iconos | REQ-10 |
 
 ### Infraestructura · [diagrama](diagramas/05-clases-infraestructura.svg)
 
@@ -191,7 +193,7 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - **Puño (REQ-19):** se envían giros de rueda, no el botón central, que además abriría enlaces o cerraría pestañas. La distancia se mide en palmas, para que dé igual lo cerca que esté la mano. Espera 0,2 s cerrado antes de empezar.
 - **El puntero vuelve atrás al cerrar el puño:** la rueda actúa donde está el puntero y al doblar el índice este baja. Se lleva a donde estaba 0,25 s antes de dejar de señalar.
 - **Rock (REQ-20) con el dorso:** con la palma sería la misma postura que el clic del meñique. Se intentó separarlos por cómo se llega a ella (REJECTED-07). Girar la mano sí se ve: los nudillos cambian de lado.
-- **No se mira qué mano dice el modelo que es,** porque con el dorso puede confundirse: se compara con el lado al que miran los nudillos cuando esa persona señala medio segundo seguido. Solo si aún no ha señalado se usa la mano que diga el modelo. De canto no se pulsa ni se abre nada.
+- **No se mira qué mano dice el modelo que es,** porque con el dorso puede confundirse: se compara con el lado al que miran los nudillos cuando esa persona señala medio segundo seguido; para cambiar lo aprendido hacen falta tres, porque con el dorso también se señala un momento. Si aún no ha señalado, la mano faltó más de un segundo o la muñeca salta de sitio (es la otra mano), se usa la que diga el modelo. De canto no se pulsa ni se abre nada.
 - **Ante la duda, no es un rock:** al activar, tras un parón o si hay un botón pulsado, hay que soltar la postura antes. Un segundo Windows+Tab cerraría la vista. Con el ratón al mando se sigue mirando la mano, sin hacer nada.
 - Windows+Tab se manda en una sola llamada, con las cuatro pulsaciones; si Windows la rechaza, se suelta la tecla Windows igualmente.
 

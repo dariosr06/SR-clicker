@@ -10,15 +10,19 @@ from __future__ import annotations
 
 import cv2
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import QColor, QImage, QKeyEvent, QMouseEvent, QPainter, QPainterPath, QPaintEvent, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from ..application.control_loop import UiSnapshot
 from ..domain.geometry import ActiveZone, ImagePoint
 from ..domain.hand import INDEX_TIP
-from .theme import ACCENT, NEUTRAL, ON_NEUTRAL, ON_SURFACE, SURFACE
+from .glove import PINE, YELLOW
+from .theme import palette
 
 STEP = 0.02
+BONES = (
+    (0, 1, 2, 3, 4), (0, 5, 6, 7, 8), (5, 9, 10, 11, 12), (9, 13, 14, 15, 16), (13, 17, 18, 19, 20), (0, 17),
+)  # fmt: skip
 _ARROWS = {
     Qt.Key.Key_Left: (-STEP, 0.0),
     Qt.Key.Key_Right: (STEP, 0.0),
@@ -63,12 +67,12 @@ class PreviewView(QWidget):
     # --- Coordenadas ---
 
     def _area(self) -> QRectF:
-        """Dónde va la imagen, sin deformarla y pegada arriba, a la altura del panel."""
+        """Dónde va la imagen, centrada y sin deformarla."""
         frame = self._snapshot.frame if self._snapshot else None
         ratio = frame.image.shape[1] / frame.image.shape[0] if frame else 16 / 9
         width = min(float(self.width()), self.height() * ratio)
         height = width / ratio
-        return QRectF((self.width() - width) / 2, 0, width, height)
+        return QRectF((self.width() - width) / 2, (self.height() - height) / 2, width, height)
 
     def to_view(self, p: ImagePoint) -> QPointF:
         area = self._area()
@@ -125,29 +129,43 @@ class PreviewView(QWidget):
 
     def _paint(self, painter: QPainter) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        area = self._area()
-        painter.fillRect(area, QColor(SURFACE))
+        p, area = palette(), self._area()
+        painter.fillRect(self.rect(), QColor(p.stage))
         if self._snapshot is not None and self._snapshot.frame is not None:
             self._paint_image(painter, area)
+            self._paint_zone(painter, area)
+            self._paint_hand(painter)
         else:
-            painter.setPen(QColor(ON_NEUTRAL))
+            painter.setPen(QColor(p.text))
             painter.drawText(area, Qt.AlignmentFlag.AlignCenter, "Aún no hay imagen de la cámara")
-        # Borde oscuro debajo: la zona se tiene que ver también sobre una imagen clara.
-        for color, width in ((NEUTRAL, 5), (ACCENT, 2)):
-            painter.setPen(QPen(QColor(color), width))
-            if self.outline:
-                painter.setBrush(QColor(color))
-                for corner in self.outline:
-                    painter.drawEllipse(self.to_view(corner), width + 1, width + 1)
-                painter.setBrush(Qt.BrushStyle.NoBrush)
-                line = [self.to_view(corner) for corner in self.outline]
-                (painter.drawPolygon if len(line) > 3 else painter.drawPolyline)(line)
-            elif self.shows_zone:
-                painter.drawRect(self.zone_rect())
-        self._paint_hand(painter)
         if self.hasFocus():
-            painter.setPen(QPen(QColor(ON_SURFACE), 2))
-            painter.drawRect(area.adjusted(1, 1, -1, -1))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            for color, width in ((PINE, 8), (YELLOW, 3)):
+                painter.setPen(QPen(QColor(color), width))
+                painter.drawRect(QRectF(self.rect()).adjusted(4, 4, -4, -4))
+
+    def _paint_zone(self, painter: QPainter, area: QRectF) -> None:
+        """Lo de fuera se oscurece: ahí el puntero ya no avanza."""
+        path = QPainterPath()
+        if self.outline:
+            path.addPolygon(QPolygonF([self.to_view(corner) for corner in self.outline]))
+            if len(self.outline) > 3:
+                path.closeSubpath()
+        elif self.shows_zone:
+            path.addRoundedRect(self.zone_rect(), 10, 10)
+        if len(self.outline) > 3 or (self.shows_zone and not self.outline):
+            outside = QPainterPath()
+            outside.addRect(area)
+            shade = QColor(PINE)
+            shade.setAlpha(120)
+            painter.fillPath(outside.subtracted(path), shade)
+        # Un borde oscuro debajo del claro: se tiene que ver sobre cualquier imagen.
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for color, width in ((PINE, 5), (YELLOW, 2)):
+            painter.setPen(QPen(QColor(color), width))
+            painter.drawPath(path)
+            for corner in self.outline:
+                painter.drawEllipse(self.to_view(corner), 5, 5)
 
     def _paint_image(self, painter: QPainter, area: QRectF) -> None:
         ratio = self.devicePixelRatioF()
@@ -160,11 +178,19 @@ class PreviewView(QWidget):
 
     def _paint_hand(self, painter: QPainter) -> None:
         hand = self._snapshot.hand if self._snapshot else None
-        painter.setPen(QPen(QColor(NEUTRAL), 1))
-        painter.setBrush(QColor(ACCENT))
-        for point in hand.landmarks if hand else ():
-            painter.drawEllipse(self.to_view(point), 3, 3)
-        if hand:
+        if hand is not None:
+            points = [self.to_view(point) for point in hand.landmarks]
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(QPen(QColor(ACCENT), 3))
-            painter.drawEllipse(self.to_view(hand.landmarks[INDEX_TIP]), 10, 10)
+            for color, width in ((PINE, 6), (YELLOW, 2.5)):
+                pen = QPen(QColor(color), width)
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+                painter.setPen(pen)
+                for bone in BONES:
+                    painter.drawPolyline([points[k] for k in bone])
+            painter.setPen(QPen(QColor(PINE), 1.5))
+            painter.setBrush(QColor(YELLOW))
+            for point in points:
+                painter.drawEllipse(point, 3.5, 3.5)
+            painter.setPen(QPen(QColor(PINE), 3))
+            painter.drawEllipse(points[INDEX_TIP], 9, 9)

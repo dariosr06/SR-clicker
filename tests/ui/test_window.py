@@ -12,6 +12,7 @@ import dataclasses
 import os
 import threading
 import time
+from types import SimpleNamespace
 
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
@@ -22,12 +23,15 @@ from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QAbstractButton, QApplication, QSlider  # noqa: E402
 
 from sr_clicker.application import control_loop as cl  # noqa: E402
+from sr_clicker.application.settings import Appearance  # noqa: E402
 from sr_clicker.domain.control import ControlState  # noqa: E402
 from sr_clicker.domain.geometry import ActiveZone, ImagePoint  # noqa: E402
+from sr_clicker.domain.hand import Handedness  # noqa: E402
 from sr_clicker.domain.result import Ok  # noqa: E402
 from sr_clicker.infrastructure import windows_input as win  # noqa: E402
 from sr_clicker.ui import app as app_module  # noqa: E402
 from sr_clicker.ui import theme  # noqa: E402
+from sr_clicker.ui.glove import PINE, YELLOW, GlovePose, fingertip, glove_transform  # noqa: E402
 from sr_clicker.ui.main_window import MainWindow  # noqa: E402
 from sr_clicker.ui.tray import Tray  # noqa: E402
 
@@ -46,19 +50,21 @@ def contrast(a: str, b: str) -> float:
     return (high + 0.05) / (low + 0.05)
 
 
-def test_colores_con_contraste_suficiente() -> None:
-    """Texto 4,5:1 y bordes 3:1. @spec RNF-12"""
-    texts = [theme.ON_SURFACE, theme.ON_NEUTRAL, *(look.color for look in theme.LOOKS.values())]
-    for back in (theme.NEUTRAL, theme.SURFACE):
-        assert all(contrast(text, back) >= 4.5 for text in texts)
-        assert contrast(theme.OUTLINE, back) >= 3 and contrast(theme.ACCENT, back) >= 3
-    assert contrast(theme.NEUTRAL, theme.ACCENT) >= 4.5  # texto del botón principal
+@pytest.mark.parametrize("p", [theme.LIGHT, theme.DARK], ids=lambda p: p.name)
+def test_colores_con_contraste_suficiente(p) -> None:
+    """Texto 4,5:1 y controles 3:1, en los dos temas. @spec REQ-21, RNF-12"""
+    for back in (p.ground, p.surface):
+        assert all(contrast(text, back) >= 4.5 for text in (p.text, p.muted, p.error))
+        assert contrast(p.line, back) >= 3 and contrast(p.accent, back) >= 3
+    assert contrast(p.on_accent, p.accent) >= 4.5 and contrast(p.on_accent, p.accent_over) >= 4.5
+    assert contrast(p.text, p.stage) >= 4.5
+    assert contrast(YELLOW, PINE) >= 4.5  # el guante y lo que se dibuja sobre la cámara
 
 
 def test_cada_estado_tiene_texto_e_icono_propios(qt) -> None:
     """No basta el color. @spec REQ-10"""
     assert set(theme.LOOKS) == set(ControlState)
-    assert len({look.text for look in theme.LOOKS.values()}) == len(ControlState)
+    assert len({look.name for look in theme.LOOKS.values()}) == len(ControlState)
     assert not theme.state_icon(S.TRACKING).isNull()
 
 
@@ -69,7 +75,7 @@ def test_el_boton_activa_y_pausa_y_la_ventana_lo_cuenta(bench, hand) -> None:
     QTest.mouseClick(window.toggle, Qt.MouseButton.LeftButton)
     rig.run(hand(), 10)
     window.refresh()
-    assert window.state.text() == "Controlando el puntero." and window.toggle.text() == "Pausar (F8)"
+    assert window.state.text() == "Controlando el puntero" and window.toggle.text() == "Pausar (F8)"
     assert "derecha" in window.numbers.text()
     QTest.mouseClick(window.toggle, Qt.MouseButton.LeftButton)
     assert rig.loop.state is S.PAUSED
@@ -241,6 +247,128 @@ def test_la_imagen_se_pinta_en_espejo_y_sin_deformar(bench) -> None:
     assert area.width() == pytest.approx(area.height())  # la cámara falsa es cuadrada
     corner = window.preview.to_view(ImagePoint(0, 0))
     assert corner.x() == pytest.approx(area.right(), abs=1)
+
+
+# --- El guante ---
+
+
+def settle(window) -> GlovePose:
+    for _ in range(12):  # se mueve poco a poco
+        window.refresh()
+    return window.glove._pose
+
+
+def test_el_guante_hace_lo_que_ve(bench, hand) -> None:
+    """@spec REQ-10"""
+    rig, window = bench
+    assert not window.glove.live
+    rest = settle(window)
+    assert (rest.index, rest.thumb, rest.middle, rest.pinky) == (1, 1, 0, 1)  # lo que se puede hacer
+    rig.loop.toggle()
+    rig.run(hand(), 10)
+    assert settle(window) == GlovePose(index=1, back=True, thumb_right=window.glove._pose.thumb_right)
+    assert window.glove.live
+    rig.run(hand(pinky=1.7), 5)
+    assert settle(window).pinky == 1
+    rig.run(None, 10)
+    settle(window)
+    assert not window.glove.live
+
+
+@pytest.mark.parametrize("mirror", [True, False])
+def test_el_pulgar_del_guante_cae_al_lado_que_se_ve(bench, hand, mirror) -> None:
+    rig, window = bench
+    window.mirror.setChecked(mirror)
+    seen = hand()
+    points = list(seen.landmarks)
+    points[5], points[17] = ImagePoint(0.6, 0.5), ImagePoint(0.4, 0.5)
+    rig.loop.toggle()
+    rig.run(dataclasses.replace(seen, landmarks=tuple(points)), 10)
+    window.refresh()
+    in_view = window.preview.to_view(points[5]).x() > window.preview.to_view(points[17]).x()
+    assert window.glove._goal.thumb_right is in_view
+
+
+def test_sin_clics_el_guante_solo_ofrece_mover(bench) -> None:
+    """@spec REQ-18"""
+    _rig, window = bench
+    window.clicks.setChecked(False)
+    assert settle(window) == GlovePose.pointing()
+    assert window.glove.accessibleDescription() == "Ningún dedo hace clic."
+
+
+@pytest.mark.parametrize("thumb_right", [False, True])
+def test_los_letreros_del_guante_ni_se_salen_ni_se_pisan(bench, thumb_right) -> None:
+    """@spec RNF-12"""
+    _rig, window = bench
+    window.resize(window.minimumSizeHint())
+    QApplication.processEvents()
+    glove = window.glove
+    place = glove_transform(glove._area(), thumb_right)
+    boxes = [glove._label_box(n, place.map(fingertip(n)), thumb_right)[0] for n in ("thumb", "index", "middle", "pinky")]
+    whole = glove.rect().toRectF()
+    assert all(whole.contains(box) for box in boxes)
+    assert not any(a.intersects(b) for i, a in enumerate(boxes) for b in boxes[i + 1 :])
+
+
+def test_el_guante_ensena_el_dorso_aunque_el_modelo_confunda_la_mano(bench, hand) -> None:
+    """Lo mismo que decide el gesto. @spec REQ-20"""
+    rig, window = bench
+    palm = dataclasses.replace(hand(), handedness=Handedness.LEFT)
+    world = tuple(dataclasses.replace(p, x=-p.x) for p in palm.world)
+    rig.loop.toggle()
+    rig.run(palm, 30)
+    assert not settle(window).back
+    rig.run(dataclasses.replace(palm, world=world, handedness=Handedness.RIGHT), 5)
+    assert settle(window).back
+
+
+def test_el_foco_del_teclado_se_ve_en_el_boton_relleno(bench) -> None:
+    """@spec RNF-12"""
+    _rig, window = bench
+    window.activateWindow()
+    QApplication.processEvents()
+    window.hide_button.setFocus()
+    plain = window.toggle.grab().toImage()
+    window.toggle.setFocus(Qt.FocusReason.TabFocusReason)
+    ring = window.toggle.grab().toImage()
+    middle = ring.width() // 4
+    assert plain.pixelColor(middle, 5) != ring.pixelColor(middle, 5)
+    colors = [ring.pixelColor(middle, 5).name(), ring.pixelColor(middle, 9).name()]
+    assert contrast(*colors) >= 3
+
+
+# --- El tema ---
+
+
+def test_elegir_tema_cambia_la_ventana_y_se_guarda(bench) -> None:
+    """@spec REQ-13, REQ-21"""
+    _rig, window = bench
+    assert window.themes[Appearance.SYSTEM].isChecked()
+    changes = []
+    window.settings_changed.connect(changes.append)
+    for appearance, p in ((Appearance.LIGHT, theme.LIGHT), (Appearance.DARK, theme.DARK)):
+        window.themes[appearance].click()
+        assert theme.palette() is p and p.ground in QApplication.instance().styleSheet()
+        assert changes[-1].appearance is appearance
+        assert [a for a, button in window.themes.items() if button.isChecked()] == [appearance]
+
+
+def test_con_el_del_pc_sigue_a_windows(qt, monkeypatch) -> None:
+    """@spec REQ-21"""
+    scheme = [Qt.ColorScheme.Light]
+    hints = SimpleNamespace(colorScheme=lambda: scheme[0], setColorScheme=lambda _s: None)
+    monkeypatch.setattr(theme, "QGuiApplication", SimpleNamespace(styleHints=lambda: hints))
+    theme.set_appearance(Appearance.SYSTEM)
+    assert theme.palette() is theme.LIGHT
+    scheme[0] = Qt.ColorScheme.Dark
+    qt.styleHints().colorSchemeChanged.emit(scheme[0])  # Windows avisa
+    assert theme.palette() is theme.DARK
+    theme.set_appearance(Appearance.LIGHT)
+    qt.styleHints().colorSchemeChanged.emit(scheme[0])
+    assert theme.palette() is theme.LIGHT  # elegido a mano, no le hace caso
+    monkeypatch.undo()
+    theme.set_appearance(Appearance.DARK)
 
 
 def test_la_bandeja_sigue_el_estado_y_avisa_si_se_para_sola(bench, hand) -> None:

@@ -12,9 +12,10 @@ from collections.abc import Callable
 from dataclasses import replace
 from typing import Any
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QCloseEvent, QMouseEvent
+from PySide6.QtCore import QRectF, QTimer, Qt, Signal
+from PySide6.QtGui import QCloseEvent, QColor, QFocusEvent, QMouseEvent, QPaintEvent, QPainter, QPen
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QHBoxLayout,
     QLabel,
@@ -26,17 +27,20 @@ from PySide6.QtWidgets import (
 )
 
 from ..application.control_loop import ControlLoop, UiSnapshot
-from ..application.settings import CalibrationProfile, Settings
+from ..application.settings import Appearance, CalibrationProfile, Settings
 from ..domain.control import ControlState
 from ..domain.geometry import MAX_ZONE_SIDE, MIN_ZONE_SIDE, ActiveZone, ImagePoint
 from ..domain.gestures import Bindings, Finger
 from ..domain.result import Err, Ok
 from .calibration_view import CalibrationView
-from .fingers_dialog import FINGERS, FingersDialog, describe
+from .fingers_dialog import FingersDialog
+from .glove_view import FINGERS, GloveView
 from .preview import PreviewView
-from .theme import LOOKS, SCROLLING, announce
+from .theme import LOOKS, SCROLLING, announce, palette, set_appearance
 
+KEYBOARD = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason, Qt.FocusReason.ShortcutFocusReason)
 VISIBLE_MS, HIDDEN_MS = 33, 250
+THEMES = {Appearance.SYSTEM: "El del PC", Appearance.LIGHT: "Claro", Appearance.DARK: "Oscuro"}
 OTHER_CAMERA = "La calibración es de otra cámara o resolución: uso la zona. Vuelve a calibrar."
 
 
@@ -48,7 +52,28 @@ class _Once:
         event.accept()
 
 
-class OnceButton(_Once, QPushButton): ...
+class FocusButton(QPushButton):
+    """Relleno de color, un borde apenas se nota: el foco es un aro por dentro. Solo al llegar con el
+    teclado, que es cuando hace falta. @spec RNF-12"""
+
+    ring = False
+
+    def focusInEvent(self, event: QFocusEvent) -> None:  # noqa: N802
+        if event.reason() is not Qt.FocusReason.ActiveWindowFocusReason:  # al volver, como estaba
+            self.ring = event.reason() in KEYBOARD
+        super().focusInEvent(event)
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        super().paintEvent(event)
+        filled = self.isChecked() or (self.objectName() == "primary" and self.isEnabled())
+        if self.hasFocus() and self.ring and filled:
+            with QPainter(self) as painter:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.setPen(QPen(QColor(palette().on_accent), 2))
+                painter.drawRoundedRect(QRectF(self.rect()).adjusted(5, 5, -5, -5), 4, 4)
+
+
+class OnceButton(_Once, FocusButton): ...
 
 
 class OnceCheckBox(_Once, QCheckBox): ...
@@ -75,20 +100,18 @@ class MainWindow(QMainWindow):
         self._announced: tuple[str, str] = ("", "")
         self._borrowed_focus: QWidget | None = None
         self.setWindowTitle("SR Clicker")
-        self.setMinimumWidth(780)  # la altura mínima la pone el contenido
-        self.resize(1000, 540)
+        self.resize(1216, 640)
         self.preview = PreviewView()
         self.preview.show_zone(self.settings.zone, self.settings.mirror)
         self.preview.zone_dragged.connect(self._show_zone)
         self.preview.zone_edited.connect(self._set_zone)
-        self.state = self._label("state")
-        self.notice = self._label("")
+        self.state, self.hint, self.notice = self._label("state"), self._label("secondary"), self._label("")
         self.numbers = self._label("secondary")
         self.toggle = OnceButton()
         self.toggle.setObjectName("primary")
         self.toggle.clicked.connect(self._toggle)
+        self.glove = GloveView(live=True)
         self.clicks = self._check("&Clics con los dedos", self.settings.clicks, self._set_clicks)
-        self.fingers_text = self._label("secondary")
         self.fingers = QPushButton("&Gestos…")
         self.fingers.setAccessibleName("Elegir qué hace cada gesto")
         self.fingers.clicked.connect(self._choose_fingers)
@@ -100,56 +123,20 @@ class MainWindow(QMainWindow):
         self.size_slider, size_label = self._slider("&Tamaño de la zona", MIN_ZONE_SIDE, MAX_ZONE_SIDE)
         self.x_slider, x_label = self._slider("&Posición horizontal", 0, 1)
         self.y_slider, y_label = self._slider("Posición &vertical", 0, 1)
+        self.themes = self._themes()
         self.hide_button = QPushButton("&Ocultar en la bandeja")
         self.hide_button.clicked.connect(self.hide_requested)
 
-        panel = QWidget()
-        panel.setObjectName("panel")
-        panel.setFixedWidth(300)
-        column = QVBoxLayout(panel)
-        column.setContentsMargins(16, 16, 16, 16)
-        column.setSpacing(8)
-        choices = QHBoxLayout()
-        choices.addWidget(self.fingers)
-        choices.addWidget(self.calibrate)
-        self.zone_box, self.calibrated_box = QWidget(), QWidget()
-        calibrated_text = self._label("")
-        calibrated_text.setText("Zona calibrada con tus cuatro esquinas.")
-        for box, widgets in (
-            (self.zone_box, (size_label, self.size_slider, x_label, self.x_slider, y_label, self.y_slider)),
-            (self.calibrated_box, (calibrated_text, self.forget)),
-        ):
-            inner = QVBoxLayout(box)
-            inner.setContentsMargins(0, 0, 0, 0)
-            inner.setSpacing(8)
-            for widget in widgets:
-                inner.addWidget(widget)
-        for widget in (self.toggle, self.clicks, self.fingers_text, self.mirror):
-            column.addWidget(widget)
-        column.addLayout(choices)
-        column.addWidget(self.zone_box)
-        column.addWidget(self.calibrated_box)
-        column.addStretch()
-        column.addWidget(self.hide_button)
-
-        body = QHBoxLayout()
-        body.setSpacing(16)
-        left = QVBoxLayout()
-        left.addWidget(self.preview, 1)
-        left.addWidget(self.numbers)
-        body.addLayout(left, 1)
-        body.addWidget(panel)
         central = QWidget()
-        page = QVBoxLayout(central)
-        page.setContentsMargins(16, 16, 16, 16)
-        page.setSpacing(8)
-        page.addWidget(self.state)
-        page.addWidget(self.notice)
-        page.addLayout(body, 1)
+        page = QHBoxLayout(central)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.setSpacing(0)
+        page.addLayout(self._camera_side(((size_label, self.size_slider), (x_label, self.x_slider), (y_label, self.y_slider))), 1)
+        page.addWidget(self._panel())
         self.setCentralWidget(central)
         order = (
-            self.toggle, self.clicks, self.mirror, self.fingers, self.calibrate, self.size_slider,
-            self.x_slider, self.y_slider, self.forget, self.preview, self.hide_button,
+            self.toggle, self.clicks, self.fingers, *self.themes.values(), self.hide_button, self.preview,
+            self.size_slider, self.x_slider, self.y_slider, self.forget, self.mirror, self.calibrate,
         )  # fmt: skip
         for before, after in zip(order, order[1:]):
             self.setTabOrder(before, after)
@@ -163,6 +150,96 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     # --- Piezas ---
+
+    def _camera_side(self, sliders: tuple[tuple[QLabel, QSlider], ...]) -> QVBoxLayout:
+        """La cámara, de borde a borde, y debajo lo que cambia cómo se usa su imagen."""
+        self.zone_box, self.calibrated_box = QWidget(), QWidget()
+        zone = QHBoxLayout(self.zone_box)
+        zone.setContentsMargins(0, 0, 0, 0)
+        zone.setSpacing(24)
+        for label, slider in sliders:
+            column = QVBoxLayout()
+            column.setSpacing(0)
+            column.addWidget(label)
+            column.addWidget(slider)
+            zone.addLayout(column)
+        calibrated = QHBoxLayout(self.calibrated_box)
+        calibrated.setContentsMargins(0, 0, 0, 0)
+        text = QLabel("Zona calibrada con tus cuatro esquinas.")
+        calibrated.addWidget(text)
+        calibrated.addStretch()
+        calibrated.addWidget(self.forget)
+        below = QVBoxLayout()
+        below.setContentsMargins(24, 16, 24, 16)
+        below.setSpacing(12)
+        below.addWidget(self.zone_box)
+        below.addWidget(self.calibrated_box)
+        row = QHBoxLayout()
+        row.setSpacing(16)
+        row.addWidget(self.mirror)
+        row.addWidget(self.numbers, 1)
+        row.addWidget(self.calibrate)
+        below.addLayout(row)
+        side = QVBoxLayout()
+        side.setSpacing(0)
+        side.addWidget(self.preview, 1)
+        side.addLayout(below)
+        return side
+
+    def _panel(self) -> QWidget:
+        """Cómo va, qué hace cada dedo y el botón que lo enciende."""
+        panel = QWidget()
+        panel.setObjectName("panel")
+        panel.setFixedWidth(320)
+        column = QVBoxLayout(panel)
+        column.setContentsMargins(24, 24, 24, 24)
+        column.setSpacing(8)
+        words = QWidget()
+        words.setMinimumHeight(112)  # sin saltos al cambiar de estado
+        lines = QVBoxLayout(words)
+        lines.setContentsMargins(0, 0, 0, 0)
+        lines.setSpacing(6)
+        for label in (self.state, self.hint, self.notice):
+            lines.addWidget(label)
+        lines.addStretch()
+        column.addWidget(words)
+        column.addWidget(self.glove, 1)
+        column.addSpacing(8)
+        column.addWidget(self.toggle)
+        column.addSpacing(8)
+        row = QHBoxLayout()
+        row.addWidget(self.clicks)
+        row.addStretch()
+        row.addWidget(self.fingers)
+        column.addLayout(row)
+        column.addSpacing(16)
+        look = QHBoxLayout()
+        look.setSpacing(0)
+        for button in self.themes.values():
+            look.addWidget(button, 1)
+        column.addLayout(look)
+        column.addWidget(self.hide_button)
+        return panel
+
+    def _themes(self) -> dict[Appearance, QPushButton]:
+        """@spec REQ-21"""
+        group, buttons = QButtonGroup(self), {}
+        for (appearance, text), place in zip(THEMES.items(), ("first", "middle", "last")):
+            button = FocusButton(text)
+            button.setObjectName("choice")
+            button.setProperty("place", place)
+            button.setCheckable(True)
+            button.setAccessibleName(f"Tema: {text}")
+            button.setChecked(appearance is self.settings.appearance)
+            button.clicked.connect(lambda _on, chosen=appearance: self._set_appearance(chosen))
+            group.addButton(button)
+            buttons[appearance] = button
+        return buttons
+
+    def _set_appearance(self, appearance: Appearance) -> None:
+        """@spec REQ-21"""
+        self._change(appearance=appearance)
+        set_appearance(appearance)
 
     def _label(self, name: str) -> QLabel:
         label = QLabel()
@@ -243,7 +320,7 @@ class MainWindow(QMainWindow):
 
     def _apply_clicks(self) -> None:
         self._loop.set_clicks(self.settings.clicks, self.settings.bindings)
-        self.fingers_text.setText(describe(self.settings.bindings))
+        self.glove.show_bindings(self.settings.bindings if self.settings.clicks else {})
 
     def _set_gestures(self, scroll: bool, task_view: bool) -> None:
         self._change(scroll=scroll, task_view=task_view)
@@ -318,12 +395,16 @@ class MainWindow(QMainWindow):
             self._apply_mapping()
         look = SCROLLING if snapshot.scrolling else LOOKS[snapshot.state]
         notice = snapshot.notice or self._warning or _lower(snapshot.clicks_blocked) or self.unsaved or self.remark
-        if (look.text, notice) != self._announced:
-            self._announced = (look.text, notice)
-            self.state.setText(look.text)
-            self.state.setStyleSheet(f"color: {look.color}")
+        if (look.name, notice) != self._announced:
+            self._announced = (look.name, notice)
+            self.state.setText(look.name)
+            self.state.setProperty("tone", look.tone)
+            self.state.style().polish(self.state)  # Qt no repasa el estilo al cambiar una propiedad
+            self.hint.setText(look.hint)
+            self.hint.setVisible(not notice)
             self.notice.setText(notice)
-            announce(self.state, f"{look.text} {notice}")
+            self.notice.setVisible(bool(notice))
+            announce(self.state, f"{look.name}. {notice or look.hint}")
         running = snapshot.state not in (ControlState.PAUSED, ControlState.FAILED)
         self.toggle.setText("Pausar (F8)" if running else "Activar (F8)")
         busy = snapshot.state in (ControlState.FAILED, ControlState.CALIBRATING) or self.calibration is not None
@@ -332,6 +413,7 @@ class MainWindow(QMainWindow):
         self.numbers.setText(self._numbers(snapshot))
         if self.isVisible():
             self.preview.show_snapshot(snapshot)
+            self.glove.show_hand(snapshot.fingers, snapshot.hand, self.settings.mirror, snapshot.back)
         self.refreshed.emit(snapshot)
 
     def _enable_toggle(self, on: bool) -> None:
@@ -353,8 +435,8 @@ class MainWindow(QMainWindow):
         if snapshot.hand is not None and snapshot.own_ms:
             parts.append(f"{snapshot.own_ms:.0f} ms de proceso")
         if snapshot.hand is not None:
-            parts.append(f"Mano {snapshot.hand.handedness.value}")
-        return "  ·  ".join(parts)
+            parts.append(f"mano {snapshot.hand.handedness.value}")
+        return ", ".join(parts)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802
         """La X cierra del todo: la cámara no puede quedarse encendida sin que se note. @spec RNF-08"""

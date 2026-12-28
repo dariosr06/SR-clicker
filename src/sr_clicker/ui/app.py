@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox, QSystemTrayIcon
 
 from ..application.control_loop import ControlLoop, UiSnapshot
 from ..application.ports import FrameSource, HandTracker, PointerDevice, SettingsStore
-from ..application.settings import Settings
+from ..application.settings import Appearance, Settings
 from ..domain.control import ControlState, ControlStateMachine
 from ..domain.geometry import ScreenSize
 from ..domain.gestures import GestureInterpreter
@@ -28,7 +28,7 @@ from ..infrastructure.hand_tracker import MediaPipeHandTracker
 from ..infrastructure.settings_store import JsonSettingsStore, default_path
 from ..infrastructure.windows_input import GlobalHotkey, WindowsPointer
 from .main_window import MainWindow
-from .theme import STYLE, state_icon
+from .theme import follow_system, set_appearance, state_icon
 from .tray import Tray
 
 MODEL = Path(__file__).resolve().parents[3] / "models" / "hand_landmarker.task"
@@ -64,7 +64,9 @@ class SrClickerApp(QObject):
             ),
         )  # fmt: skip
         warning = registered.message if isinstance(registered, Err) else ""
-        self.window = MainWindow(self.loop, warning, store.load(), str(CAMERA))
+        settings = store.load()
+        set_appearance(settings.appearance)
+        self.window = MainWindow(self.loop, warning, settings, str(CAMERA))
         self.window.settings_changed.connect(self._settings_changed)
         self.tray = Tray(self)
         self._closed = False
@@ -133,7 +135,8 @@ def main() -> int:
     qt = QApplication(sys.argv[:1])  # también pide a Windows píxeles reales, sin escalar
     qt.setApplicationName("SR Clicker")
     qt.setStyle("Fusion")
-    qt.setStyleSheet(STYLE)
+    follow_system(qt)
+    set_appearance(Appearance.SYSTEM)
     qt.setQuitOnLastWindowClosed(False)
     qt.setWindowIcon(state_icon(ControlState.TRACKING))
     pointer = WindowsPointer()

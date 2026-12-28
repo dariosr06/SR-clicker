@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from enum import Enum, auto
 from typing import TypeAlias
 
+from .geometry import ImagePoint
 from .hand import INDEX, MIDDLE, MIDDLE_MCP, PINKY_MCP, PINKY_TIP, RING, WRIST, FingerState, HandObservation
 
 NOTCH = 120  # lo que Windows llama un paso de rueda
@@ -119,11 +120,17 @@ class RockSwitch:
     lost_s: float = 1.0  # sin ver la mano no se sabe si la ha soltado: hace falta más
     hold_s: float = 0.3
     learn_s: float = 0.5  # señalando así de seguido, es su forma de señalar
-    flat: float = 0.5  # por debajo, la mano está de canto y aún no se sabe
+    unlearn_s: float = 3.0  # con el dorso también se señala un momento: para cambiar hace falta más
+    clear: float = 0.5  # la mano, bastante de frente: hace falta para lanzarlo
+    jump: float = 0.25  # si la muñeca salta más de un fotograma a otro, es la otra mano
+    edge: float = 0.25  # por debajo está de canto y no se sabe de qué lado
     _usual: int = field(default=0, init=False)  # hacia dónde miran los nudillos al señalar
     _other: float | None = field(default=None, init=False)  # desde cuándo señala del otro lado
     _off: float | None = field(default=None, init=False)
     _held: float | None = field(default=None, init=False)
+    _wrist: ImagePoint | None = field(default=None, init=False)
+    _blind: bool = field(default=True, init=False)  # en el fotograma anterior no se veía la mano
+    _back: bool = field(default=False, init=False)
     _done: bool = field(default=True, init=False)  # al empezar, los dedos pueden estar ya arriba
     _claims: bool = field(default=False, init=False)
 
@@ -132,9 +139,14 @@ class RockSwitch:
         """Los dedos levantados son de este gesto, no un clic."""
         return self._claims
 
+    @property
+    def back(self) -> bool:
+        """Se ve el dorso, sea cual sea la postura."""
+        return self._back
+
     def reset(self) -> None:
-        self._other = self._off = self._held = None
-        self._usual, self._done, self._claims = 0, True, False
+        self._other = self._off = self._held = self._wrist = None
+        self._usual, self._done, self._claims, self._blind, self._back = 0, True, False, True, False
 
     def update(
         self, fingers: FingerState | None, hand: HandObservation | None, now: float, pressing: bool = False
@@ -143,18 +155,23 @@ class RockSwitch:
 
         `pressing`: hay un botón pulsado, así que los dedos están haciendo clic.
         """
+        self._notice_swap(hand)
         turn = hand.facing() if hand is not None and fingers is not None else 0.0
-        side = 0 if abs(turn) < self.flat else (1 if turn > 0 else -1)
+        side = 0 if abs(turn) < self.edge else (1 if turn > 0 else -1)
+        clear = abs(turn) >= self.clear
         pointing = fingers is not None and fingers.index and not fingers.middle and not fingers.ring
         up = fingers is not None and pointing and fingers.pinky
         if pointing and not up:
-            self._learn(side, now)
+            self._learn(side if clear else 0, now)
         else:
             self._other = None
-        back = up and hand is not None and side != 0 and self._is_back(side, hand)
-        self._claims = up and (back or side == 0)  # girándola, el meñique tampoco es un clic
+        self._back = hand is not None and side != 0 and self._is_back(side, hand)
+        self._claims = up and (self._back or side == 0)  # girándola, el meñique tampoco es un clic
+        if fingers is not None and self._blind:
+            self._off = now  # lo que se tardó en verla no cuenta como haber soltado la postura
+        self._blind = fingers is None
         fired = False
-        if back and not pressing:
+        if up and self._back and clear and not pressing:
             self._off = None
             self._held = now if self._held is None else self._held
             if not self._done and now - self._held >= self.hold_s:
@@ -163,9 +180,18 @@ class RockSwitch:
             self._off = now if self._off is None else self._off
             self._held = None
             self._done = self._done or pressing
-            if not pressing and now - self._off >= (self.lost_s if fingers is None else self.away_s):
+            away = now - self._off
+            if not pressing and away >= (self.lost_s if fingers is None else self.away_s):
                 self._done = False
+                self._usual = 0 if fingers is None else self._usual  # puede volver con la otra mano
         return fired
+
+    def _notice_swap(self, hand: HandObservation | None) -> None:
+        if hand is not None:
+            wrist, before = hand.landmarks[WRIST], self._wrist
+            if before is not None and math.hypot(wrist.x - before.x, wrist.y - before.y) > self.jump:
+                self._usual, self._other = 0, None
+            self._wrist = wrist
 
     def _is_back(self, side: int, hand: HandObservation) -> bool:
         return side != self._usual if self._usual else hand.palm_to_camera() < 0
@@ -175,5 +201,5 @@ class RockSwitch:
             self._other = None
         else:
             self._other = now if self._other is None else self._other
-            if now - self._other >= self.learn_s:
+            if now - self._other >= (self.unlearn_s if self._usual else self.learn_s):
                 self._usual, self._other = side, None

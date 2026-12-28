@@ -14,7 +14,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
-from ..application.settings import CalibrationProfile, Settings
+from ..application.settings import Appearance, CalibrationProfile, Settings
 from ..domain.geometry import ActiveZone, ImagePoint
 from ..domain.gestures import DEFAULT_BINDINGS, Finger, FingerAction
 from ..domain.result import Err, Ok, Result
@@ -53,6 +53,7 @@ class JsonSettingsStore:
             _read(raw, "calibracion", _calibration, None),
             _read(raw, "desplazar", _flag, usual.scroll),
             _read(raw, "vista_tareas", _flag, usual.task_view),
+            _read(raw, "tema", Appearance.__getitem__, usual.appearance),
         )
 
     def save(self, settings: Settings) -> Result[None]:
@@ -85,6 +86,7 @@ def _plain(s: Settings) -> dict[str, Any]:
         and {"esquinas": [[p.x, p.y] for p in c.corners], "camara": c.camera, "imagen": list(c.size)},
         "desplazar": s.scroll,
         "vista_tareas": s.task_view,
+        "tema": s.appearance.name,
     }
 
 

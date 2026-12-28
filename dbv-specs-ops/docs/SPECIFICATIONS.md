@@ -76,6 +76,7 @@ Prioridad: **[M]** imprescindible para v0.1 · **[D]** debería estar, se recort
 - [ ] **REQ-18 · [P] Gestos personalizables (v0.2):** el usuario elige qué hacen el pulgar, el corazón y el meñique: clic izquierdo, doble clic, clic derecho, botón central o nada. El índice mueve y el anular tiene que estar doblado. *Aceptación:* se cambia en Ajustes sin reiniciar, avisa si dos dedos hacen lo mismo y se puede volver a los valores por defecto.
 - [ ] **REQ-19 · [P] Desplazar con el puño (v0.2):** cerrar el puño con la palma hacia la cámara y subirlo o bajarlo desplaza lo que haya bajo el puntero, como el botón central del ratón: más lejos de donde se cerró, más deprisa. *Aceptación:* dura mientras el puño siga cerrado; recién cerrado no se mueve nada; se para al abrir la mano, perderla, pausar o usar el ratón; el puntero no se mueve; en la grabación de 66 s no se activa solo.
 - [ ] **REQ-20 · [P] Vista de tareas (v0.2):** levantar índice y meñique (gesto de rock) enseñando a la cámara el dorso de la mano hace Windows+Tab. *Aceptación:* una vez por gesto, sin tener que mantenerlo; no hace clic; con la palma, el meñique siempre es su clic; ninguna tecla se queda pulsada. REQ-19 y REQ-20 se pueden apagar por separado.
+- [ ] **REQ-21 · [D] Tema claro, oscuro y del PC:** se elige en la ventana; por defecto, el del PC. *Aceptación:* cambia al momento, también la barra de título; con el del PC sigue a Windows sin reiniciar; se recuerda al cerrar; los dos temas cumplen los contrastes de RNF-12.
 
 ## ⚙️ 5. Requisitos no funcionales
 

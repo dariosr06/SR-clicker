@@ -21,7 +21,7 @@ import numpy as np
 from ..domain.control import ControlEvent, ControlState, CursorReading, CursorVerdict
 from ..domain.geometry import ActiveZone, ImagePoint, ScreenSize
 from ..domain.gestures import DEFAULT_BINDINGS, Bindings, Finger, GestureInterpreter
-from ..domain.hand import HandObservation
+from ..domain.hand import FingerState, HandObservation
 from ..domain.mapping import HomographyMapper, ZoneMapper
 from ..domain.pointer import MoveTo, PointerCommand, PointerController
 from ..domain.poses import FistScroller, RockSwitch, Wheel
@@ -77,6 +77,8 @@ class UiSnapshot:
     clicks_blocked: tuple[Finger, ...]
     scrolling: bool
     pointing: Sighting
+    fingers: FingerState | None  # los levantados, si se ve la mano
+    back: bool  # se le ve el dorso
 
 
 class ControlLoop:
@@ -222,7 +224,7 @@ class ControlLoop:
         gestures, scroller, rock = (
             self._controller.gestures, self._controller.scroller, self._controller.rock
         )  # fmt: skip
-        controlling = self._in_control()
+        controlling, hand = self._in_control(), self._hand if self._watching_hand() else None
         blocked = controlling and self._clock() - self._blocked_at < 1.0
         waiting = gestures.blocked if controlling and gestures is not None else ()
         if rock is not None and rock.claims:
@@ -230,7 +232,7 @@ class ControlLoop:
         return UiSnapshot(
             self.state,
             self._frame,
-            self._hand if self._watching_hand() else None,
+            hand,
             BLOCKED if blocked else self._notice,
             self._fps,
             statistics.median(list(self.own_ms)[-30:] or [0.0]),
@@ -238,6 +240,8 @@ class ControlLoop:
             waiting,
             controlling and scroller is not None and scroller.active,
             self._seen,
+            self._controller.raised if hand is not None else None,
+            hand is not None and (rock.back if rock is not None else hand.palm_to_camera() < -0.3),
         )
 
     # --- Pausa y fallos ---

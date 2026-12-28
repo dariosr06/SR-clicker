@@ -231,6 +231,11 @@ Sin cámara: la grabación de Dario del 26-12 (1917 fotogramas, 66 s) con sus ti
 - **Aplicación entera** con el modelo real, la foto del puño moviéndose y un ratón simulado: sube, baja y se para al abrir la mano.
 - **No es una validación:** falta que lo pruebe Dario. La velocidad del desplazamiento está puesta a criterio.
 
+## Ventana nueva (2026-12-28)
+
+- Dibujar una actualización, con imagen de 1280×720 y la mano: 4,0 ms de mediana y 5,1 de P95. Se hace unas 30 veces por segundo, en el hilo de la ventana.
+- Memoria de la aplicación completa: 252 MB, como antes.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

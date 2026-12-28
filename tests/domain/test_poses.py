@@ -308,6 +308,71 @@ def test_con_un_boton_pulsado_no_se_abre(palm, dorsum, held) -> None:
     assert desk.shortcuts == 0
 
 
+def test_senalar_un_rato_con_el_dorso_no_invierte_el_gesto(palm, dorsum) -> None:
+    """Tras abrir la vista se señala así para elegir ventana. @spec REQ-15, REQ-20"""
+    desk = Desk()
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 0.6)
+    desk.show(dorsum(), 0.7)
+    desk.show(palm(), 0.2)
+    desk.show(palm(**ROCK), 1)
+    assert desk.shortcuts == 1 and desk.presses == 1
+
+
+def test_se_puede_tardar_en_levantar_el_menique(palm, dorsum) -> None:
+    desk = Desk()
+    desk.show(palm(), 1)
+    desk.show(dorsum(), 1)
+    desk.show(dorsum(**ROCK), 1)
+    assert desk.shortcuts == 1 and desk.presses == 0
+
+
+def test_cambiar_de_mano_no_lo_lanza(palm) -> None:
+    """Los nudillos de la otra mano miran al otro lado. @spec REQ-15"""
+    desk, first = Desk(), palm()
+    world = tuple(dataclasses.replace(p, x=-p.x) for p in first.world)
+    desk.show(dataclasses.replace(first, world=world, handedness=Handedness.RIGHT), 1)
+    desk.show(None, 1.2)
+    desk.show(palm(), 0.2)
+    desk.show(palm(**ROCK), 1)
+    assert desk.shortcuts == 0 and desk.presses == 1
+
+
+def test_cambiar_de_mano_sin_dejar_de_verla_no_lo_lanza(palm) -> None:
+    """Pasa en la grabación de F0.7: la muñeca salta al otro lado. @spec REQ-15"""
+    desk, first = Desk(), palm()
+    world = tuple(dataclasses.replace(p, x=-p.x) for p in first.world)
+    aside = tuple(dataclasses.replace(p, x=p.x + 0.4) for p in first.landmarks)
+    desk.show(dataclasses.replace(first, world=world, landmarks=aside, handedness=Handedness.RIGHT), 1)
+    desk.show(palm(), 0.2)
+    desk.show(palm(**ROCK), 1)
+    assert desk.shortcuts == 0 and desk.presses == 1
+
+
+def test_perder_la_mano_y_volver_con_un_fotograma_malo_no_lo_repite(palm, dorsum) -> None:
+    """@spec REQ-20"""
+    desk = Desk()
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 0.6)
+    desk.show(None, 0.4)
+    desk.show(dorsum(index=100, pinky=1.7), FRAME)
+    desk.show(dorsum(**ROCK), 1)
+    assert desk.shortcuts == 1
+
+
+def test_con_la_palma_inclinada_el_menique_sigue_siendo_su_clic(palm) -> None:
+    """A unos 65 grados. @spec REQ-15"""
+    tilted = palm(**ROCK)
+    world = list(tilted.world)
+    world[5] = dataclasses.replace(world[5], z=0.07)
+    tilted = dataclasses.replace(tilted, world=tuple(world))
+    assert 0.3 < tilted.palm_to_camera() < 0.5
+    desk = Desk()
+    desk.show(palm(), 1)
+    desk.show(tilted, 1)
+    assert desk.shortcuts == 0 and desk.presses == 1
+
+
 def test_un_indice_mal_leido_no_corta_el_desplazamiento(palm, fist) -> None:
     """@spec REQ-19"""
     desk = Desk()
