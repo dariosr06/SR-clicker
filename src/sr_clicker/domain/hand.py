@@ -66,14 +66,17 @@ class HandObservation:
         pulgar y parecería que sube él: solo está arriba si se separa también del anular."""
         return min(self.ratio(THUMB_TIP, joint, WRIST, MIDDLE_MCP) for joint in (MIDDLE_PIP, RING_PIP))
 
-    def palm_to_camera(self) -> float:
-        """1 si la palma mira a la cámara, 0 de canto y -1 si se ve el dorso."""
+    def facing(self) -> float:
+        """Hacia dónde miran los nudillos, sin saber qué mano es: cambia de signo al girarla y es 0 de canto."""
         o, a, b = (self.world[k] for k in (WRIST, INDEX[0], PINKY_MCP))
         u, v = (a.x - o.x, a.y - o.y, a.z - o.z), (b.x - o.x, b.y - o.y, b.z - o.z)
         x, y, z = u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]
         size = math.hypot(x, y, z)
-        side = 1 if self.handedness is Handedness.LEFT else -1
-        return side * z / size if size else 0.0
+        return z / size if size else 0.0
+
+    def palm_to_camera(self) -> float:
+        """1 si la palma mira a la cámara, 0 de canto y -1 si se ve el dorso."""
+        return self.facing() if self.handedness is Handedness.LEFT else -self.facing()
 
 
 @dataclass(frozen=True, slots=True)

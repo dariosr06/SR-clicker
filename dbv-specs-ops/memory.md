@@ -15,7 +15,7 @@
 *Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
 
 - **2026-12-27 - El doble clic se decide por tiempo y distancia al primer toque**, no porque el puntero siga clavado. Dario usa el meñique para el clic izquierdo y una zona pequeña: así fallaban los dobles tranquilos. Dos clics sueltos a menos de 100 px y de 1 s cuentan como doble. Un toque nunca es doble por defecto: abriría lo que solo se quiere seleccionar y pulsaría dos veces los botones; para eso está la acción «Doble clic» de un dedo. Medidas en `docs/MEDICIONES.md`.
-- **2026-12-28 - Puño para desplazar y gesto de rock para Windows+Tab** (Dario). El puño actúa mientras está cerrado; el rock, una vez y sin mantenerlo. El rock y el clic del meñique son la misma postura: se separan por si los dos dedos salen a la vez o ya se señalaba, no por la palma. Detalle en `ARCHITECTURE.md`.
+- **2026-12-28 - Puño para desplazar y gesto de rock para Windows+Tab** (Dario). El puño actúa mientras está cerrado; el rock, una vez y sin mantenerlo. El rock se hace con el dorso (propuesta suya tras probarlo con la palma). Detalle en `ARCHITECTURE.md`.
 - **2026-12-27 - MediaPipe fijado en la 0.10.21** (Dario). La 1.5.0 se conecta a Google al cerrar el modelo y no se puede apagar; incumplía RNF-08. La 0.10.21 detecta igual y tarda unos 8 ms más. No subir de versión sin pasar `test_no_network.py`. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-26 - Control con el índice y uso en el escritorio:** decisión de Dario. Encaja con los gestos posteriores y es el caso más favorable para la cámara.
 - **2026-12-26 - v0.1 entera en Python:** decisión de Dario, que sustituye a «Python mide, Rust es la aplicación». MediaPipe ya resuelve en Python lo que en Rust habría que reprogramar (palma, recorte y seguimiento). Se acepta más memoria, con límite en RNF-06.
@@ -63,6 +63,7 @@
 - **REJECTED-04** (2026-12-26) · Ámbito: lenguaje de v0.1 — Intento: aplicación en Rust → Motivo: sin MediaPipe oficial hay que reprogramar la detección, y no acelera el modelo → En su lugar: Python. Se reabre si se supera el límite de memoria de RNF-06 o si el retardo viene de Python.
 - **REJECTED-05** (2026-12-26) · Ámbito: tecla global — Intento: `pynput` → Motivo: su gancho ve todas las pulsaciones → En su lugar: `RegisterHotKey`.
 - **REJECTED-06** (2026-12-27) · Ámbito: modelo — Intento: `mediapipe` 1.5.0 → Motivo: envía estadísticas a Google (`clearcut`) sin opción para apagarlo → En su lugar: 0.10.21. Se reabre si Google añade la opción o si se compila sin ese componente.
+- **REJECTED-07** (2026-12-28) · Ámbito: gesto de rock — Intento: con la palma, separándolo del clic del meñique por si los dos dedos salían a la vez → Motivo: Dario lo probó y fallaba; dependía de 0,35 s y de partir del puño → En su lugar: con el dorso hacia la cámara.
 
 ## 🗺️ Mapa de Relaciones
 *Breve descripción de cómo interactúan los módulos actuales para ayudar a la IA a navegar el código.*

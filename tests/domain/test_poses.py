@@ -14,7 +14,7 @@ import pytest
 
 from sr_clicker.domain.control import ControlEvent, ControlState, ControlStateMachine, CursorReading
 from sr_clicker.domain.geometry import ImagePoint, ScreenPx, ScreenSize
-from sr_clicker.domain.gestures import Finger, FingerAction, GestureInterpreter
+from sr_clicker.domain.gestures import GestureInterpreter
 from sr_clicker.domain.hand import Handedness
 from sr_clicker.domain.pointer import MoveTo, PointerController
 from sr_clicker.domain.poses import NOTCH, FistScroller, RockSwitch, Shortcut, Wheel, is_fist
@@ -47,11 +47,10 @@ def fist(palm):
 
 
 class Desk:
-    def __init__(self, bindings=None) -> None:
-        gestures = GestureInterpreter() if bindings is None else GestureInterpreter(bindings=bindings)
+    def __init__(self) -> None:
         self.controller = PointerController(
             PointSmoother(SCREEN), ControlStateMachine(hotkey_ready=True),
-            gestures=gestures, scroller=FistScroller(), rock=RockSwitch(),
+            gestures=GestureInterpreter(), scroller=FistScroller(), rock=RockSwitch(),
         )  # fmt: skip
         self.cursor, self.now = ScreenPx(960, 540), 100.0
         self.wheel, self.shortcuts, self.presses = 0, 0, 0
@@ -173,158 +172,140 @@ def test_pausar_lo_olvida(fist) -> None:
     assert desk.wheel == before and not desk.controller.scroller.active
 
 
-# --- Índice y meñique ---
+# --- Gesto de rock, con el dorso ---
 
 ROCK = {"index": 170, "pinky": 1.7}
 
 
-def test_abre_la_vista_una_vez_por_gesto(palm, fist) -> None:
+@pytest.fixture(params=["mano bien", "mano confundida"])
+def dorsum(palm, request):
+    """La mano girada: los nudillos cambian de lado y el modelo quizá diga que es la otra mano."""
+
+    def build(**fingers):
+        made = palm(**fingers)
+        world = tuple(dataclasses.replace(p, x=-p.x) for p in made.world)
+        side = Handedness.LEFT if request.param == "mano bien" else Handedness.RIGHT
+        return dataclasses.replace(made, world=world, handedness=side)
+
+    return build
+
+
+def test_abre_la_vista_una_vez_por_gesto(palm, dorsum) -> None:
     """@spec REQ-20"""
     desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(**ROCK), 3)
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 3)
     assert desk.shortcuts == 1 and desk.presses == 0
-    desk.show(palm(), 1)  # baja el meñique y sigue señalando
-    assert desk.presses == 0
-    desk.show(fist(), 0.4)
-    desk.show(palm(**ROCK), 1)
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 1)
     assert desk.shortcuts == 2 and desk.presses == 0
 
 
-def test_los_dedos_no_suben_en_el_mismo_fotograma(palm, fist) -> None:
+def test_con_la_palma_el_menique_siempre_es_un_clic(palm, fist) -> None:
+    """Venga de señalar o del puño. @spec REQ-15, REQ-20"""
+    for before in (palm(), fist()):
+        desk = Desk()
+        desk.show(before, 1)
+        desk.show(palm(), 0.2)
+        desk.show(palm(**ROCK), 2)
+        assert desk.shortcuts == 0 and desk.presses == 1
+
+
+def test_girar_la_mano_con_los_dedos_ya_fuera(palm, dorsum) -> None:
+    """De canto el modelo no sabe de qué lado está: ni clic ni gesto. @spec REQ-20"""
     desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(), 0.2)
+    desk.show(palm(), 1)
+    edge = palm(**ROCK)
+    world = list(edge.world)
+    world[5] = dataclasses.replace(world[5], x=0.003, z=0.03)
+    desk.show(dataclasses.replace(edge, world=tuple(world)), 0.2)
+    desk.show(dorsum(**ROCK), 1)
+    assert desk.shortcuts == 1 and desk.presses == 0
+
+
+def test_volver_a_la_palma_sin_bajar_los_dedos_no_hace_clic(palm, dorsum) -> None:
+    desk = Desk()
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 0.6)
     desk.show(palm(**ROCK), 1)
     assert desk.shortcuts == 1 and desk.presses == 0
 
 
-def test_senalando_el_menique_sigue_siendo_un_clic(palm) -> None:
-    """Es la misma postura: cuenta cómo se llega a ella. @spec REQ-15, REQ-20"""
+def test_quien_senala_con_el_dorso_conserva_su_clic(palm, dorsum) -> None:
+    """Lo raro para esa persona es la palma. @spec REQ-15"""
     desk = Desk()
-    desk.show(palm(), 1)
-    desk.show(palm(**ROCK), 2)
+    desk.show(dorsum(), 1)
+    desk.show(dorsum(**ROCK), 1)
     assert desk.shortcuts == 0 and desk.presses == 1
 
 
-def test_tras_un_clic_con_el_corazon_el_menique_sigue_siendo_un_clic(palm) -> None:
-    desk = Desk({Finger.MIDDLE: FingerAction.LEFT_CLICK, Finger.PINKY: FingerAction.RIGHT_CLICK})
+def test_un_instante_no_basta_ni_la_mano_abierta(palm, dorsum) -> None:
+    desk = Desk()
     desk.show(palm(), 1)
-    desk.show(palm(middle=150), 0.6)
-    desk.show(palm(), 0.1)
-    desk.show(palm(**ROCK), 1)
-    assert desk.shortcuts == 0 and desk.presses == 2
-
-
-def test_con_el_dorso_no_se_abre(palm, fist) -> None:
-    """@spec REQ-20"""
-    desk = Desk()
-    desk.show(fist(back=True), 0.4)
-    desk.show(palm(back=True, **ROCK), 1)
+    desk.show(dorsum(**ROCK), 0.2)
+    desk.show(dorsum(middle=170, ring=170, **ROCK), 1)
+    desk.show(dorsum(), 0.3)
     assert desk.shortcuts == 0
 
 
-def test_un_instante_no_basta_ni_la_mano_abierta(palm, fist) -> None:
+def test_con_el_pulgar_fuera_tampoco_hace_clic(palm, dorsum) -> None:
     desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(**ROCK), 0.2)
-    desk.show(palm(middle=170, ring=170, **ROCK), 1)
-    assert desk.shortcuts == 0
-
-
-def test_con_el_pulgar_fuera_tampoco_hace_clic(palm, fist) -> None:
-    desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(**ROCK), 0.6)
-    desk.show(palm(thumb=1.0, **ROCK), 0.6)  # lo saca con el gesto ya hecho
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 0.6)
+    desk.show(dorsum(thumb=1.0, **ROCK), 0.6)  # lo saca con el gesto ya hecho
     assert desk.shortcuts == 1 and desk.presses == 0
 
 
-def test_un_fallo_breve_no_lo_repite(palm, fist) -> None:
+@pytest.mark.parametrize("bad", ["nada", "meñique", "palma"])
+def test_un_fallo_breve_ni_lo_repite_ni_hace_clic(palm, dorsum, bad) -> None:
     desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(**ROCK), 0.6)
-    desk.show(None, 0.1)
-    desk.show(palm(**ROCK), 0.6)
-    assert desk.shortcuts == 1
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 0.6)
+    desk.show({"nada": None, "meñique": dorsum(pinky=1.0), "palma": palm(**ROCK)}[bad], 0.1)
+    desk.show(dorsum(**ROCK), 0.6)
+    assert desk.shortcuts == 1 and desk.presses == 0
 
 
-# --- Encontrados en la revisión: dedos que ya estaban arriba ---
-
-
-def test_usar_el_raton_a_mitad_no_repite_el_gesto(palm, fist) -> None:
+def test_usar_el_raton_a_mitad_no_repite_el_gesto(palm, dorsum) -> None:
     """Repetirlo cerraría la vista recién abierta. @spec REQ-07, REQ-20"""
     desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(**ROCK), 0.8)
+    desk.show(palm(), 1)
+    desk.show(dorsum(**ROCK), 0.8)
     desk.cursor = ScreenPx(300, 300)
-    desk.show(palm(**ROCK), 3)
+    desk.show(dorsum(**ROCK), 3)
     assert desk.controller.state is ControlState.TRACKING
     assert desk.shortcuts == 1 and desk.presses == 0
 
 
-def test_senalando_mientras_manda_el_raton_el_menique_sigue_siendo_un_clic(palm) -> None:
-    """@spec REQ-07, REQ-15"""
-    desk = Desk()
-    desk.show(palm(), 1)
-    desk.cursor = ScreenPx(300, 300)
-    while desk.controller.state is not ControlState.YIELDED_TO_MOUSE or desk.now < 101.5:
-        desk.show(palm(), FRAME)
-    while desk.controller.state is not ControlState.TRACKING:
-        desk.show(palm(), FRAME)
-    desk.show(palm(**ROCK), 1)
-    assert desk.shortcuts == 0 and desk.presses == 1
-
-
-def test_activar_o_encenderlo_con_los_dedos_arriba_no_lo_lanza(palm) -> None:
+def test_activar_o_encenderlo_con_el_gesto_hecho_no_lo_lanza(palm) -> None:
     """@spec REQ-06, REQ-20"""
-    desk = Desk()
-    desk.show(palm(**ROCK), 0.8)
+    desk, back = Desk(), palm(back=True, **ROCK)
+    desk.show(back, 0.8)
     desk.controller.handle(ControlEvent.PAUSE)
     desk.controller.handle(ControlEvent.ACTIVATE)
-    desk.show(palm(**ROCK), 0.8)
+    desk.show(back, 0.8)
     desk.controller.rock = RockSwitch()  # como al tocar la casilla
-    desk.show(palm(**ROCK), 0.8)
-    assert desk.shortcuts == 0
-
-
-def test_perder_la_mano_un_momento_con_el_menique_arriba_no_lo_lanza(palm) -> None:
-    desk = Desk()
-    desk.show(palm(), 1)
-    desk.show(palm(**ROCK), 1)
-    desk.show(None, 0.4)
-    desk.show(palm(**ROCK), 1)
+    desk.show(back, 0.8)
     assert desk.shortcuts == 0
 
 
 def test_levantar_la_mano_con_el_gesto_ya_hecho_vale(palm) -> None:
-    """@spec REQ-20"""
+    """Sin haber señalado antes, se cree lo que diga el modelo sobre qué mano es. @spec REQ-20"""
     desk = Desk()
     desk.show(None, 1.2)
-    desk.show(palm(**ROCK), 1)
+    desk.show(palm(back=True, **ROCK), 1)
     assert desk.shortcuts == 1 and desk.presses == 0
 
 
-def test_con_un_boton_pulsado_no_se_abre(palm, fist) -> None:
-    """El pulgar sale antes que el meñique. @spec REQ-15, REQ-20"""
+@pytest.mark.parametrize("held", [{"thumb": 1.0}, ROCK])
+def test_con_un_boton_pulsado_no_se_abre(palm, dorsum, held) -> None:
+    """Girar la mano arrastrando no es el gesto. @spec REQ-15, REQ-20"""
     desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(), 0.1)
-    desk.show(palm(thumb=1.0), 0.14)
+    desk.show(palm(), 1)
+    desk.show(palm(**held), 0.3)
     assert desk.presses == 1
-    desk.show(palm(thumb=1.0, **ROCK), 1)
+    desk.show(dorsum(**{**ROCK, **held}), 1)
     assert desk.shortcuts == 0
-
-
-@pytest.mark.parametrize("before", [0.24, 0.8])
-def test_un_menique_mal_leido_un_instante_no_es_un_clic(palm, fist, before) -> None:
-    desk = Desk()
-    desk.show(fist(), 0.4)
-    desk.show(palm(), 0.2)
-    desk.show(palm(**ROCK), before)
-    desk.show(palm(index=170, pinky=1.0), FRAME)
-    desk.show(palm(**ROCK), 1)
-    assert desk.shortcuts == 1 and desk.presses == 0
 
 
 def test_un_indice_mal_leido_no_corta_el_desplazamiento(palm, fist) -> None:

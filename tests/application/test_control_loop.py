@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import threading
 import time
-from dataclasses import replace
 
 import pytest
 from fakes import FRAME, SCREEN, FakePointer, FakeSource, FakeTracker, Rig
@@ -19,7 +18,6 @@ from sr_clicker.application import control_loop as cl
 from sr_clicker.application.control_loop import ControlLoop
 from sr_clicker.domain.control import ControlState, ControlStateMachine
 from sr_clicker.domain.gestures import GestureInterpreter, MouseButton
-from sr_clicker.domain.hand import Handedness
 from sr_clicker.domain.pointer import PointerController
 from sr_clicker.domain.result import Err, Ok
 from sr_clicker.domain.smoothing import PointSmoother
@@ -331,7 +329,7 @@ def test_apagados_no_hacen_nada(hand, closed) -> None:
     rig.loop.toggle()
     rig.run(closed(0.5), 10)
     rig.run(closed(0.8), 20)
-    rig.run(replace(hand(pinky=1.7), handedness=Handedness.LEFT), 20)
+    rig.run(hand(pinky=1.7), 20)
     assert rig.pointer.wheel == [] and rig.pointer.task_views == 0
 
 
@@ -342,7 +340,7 @@ def test_la_vista_de_tareas_se_pide_una_vez(hand, closed) -> None:
     rig.run(n=3)
     rig.loop.toggle()
     rig.run(closed(0.5), 10)
-    rig.run(replace(hand(pinky=1.7), handedness=Handedness.LEFT), 60)
+    rig.run(hand(pinky=1.7), 60)  # `hand` enseña el dorso
     assert rig.pointer.task_views == 1 and rig.pointer.pressed == 0
     assert rig.loop.snapshot().clicks_blocked == ()
 

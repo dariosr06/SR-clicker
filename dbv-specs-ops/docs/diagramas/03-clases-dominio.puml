@@ -22,6 +22,7 @@ class HandObservation <<valor>> {
   handedness: Handedness
   confidence: float
   index_tip(): ImagePoint
+  facing(): float
   palm_to_camera(): float
 }
 enum Handedness {
@@ -96,7 +97,7 @@ class FistScroller {
 }
 class RockSwitch {
   claims: bool
-  update(fingers, palm, now): bool
+  update(fingers, hand, now): bool
   reset()
 }
 class ControlStateMachine {

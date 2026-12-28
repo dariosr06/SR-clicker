@@ -108,59 +108,72 @@ class FistScroller:
 
 @dataclass(slots=True)
 class RockSwitch:
-    """Índice y meñique arriba, a la vez y con la palma a la cámara: una pulsación por gesto.
+    """Índice y meñique arriba enseñando el dorso de la mano: una pulsación por gesto. @spec REQ-20
 
-    Es la misma postura que el clic del meñique, porque al señalar la palma también mira a la cámara
-    (medido en F0.7). Lo que cambia es cómo se llega: si ya se estaba señalando con el meñique
-    bajado, subirlo es un clic; si los dos dedos salen juntos, es este gesto. Por eso, ante la duda
-    (al empezar o tras un parón) cuenta como que ya se señalaba. @spec REQ-20
+    Con la palma sería la misma postura que el clic del meñique. Para saber que la mano se ha girado
+    se compara con cómo está al señalar: al ver el dorso, el modelo puede confundir la mano izquierda
+    con la derecha, y eso no cambia hacia dónde han girado los nudillos.
     """
 
-    together_s: float = 0.35  # de subir el índice a subir el meñique
     away_s: float = 0.25  # menos tiempo sin la postura es un fallo de detección
     lost_s: float = 1.0  # sin ver la mano no se sabe si la ha soltado: hace falta más
-    low_s: float = 0.15  # un meñique mal leído un instante no es bajarlo
     hold_s: float = 0.3
-    palm: float = 0.5
-    _began: float | None = field(default=None, init=False)  # índice arriba, corazón y anular abajo
+    learn_s: float = 0.5  # señalando así de seguido, es su forma de señalar
+    flat: float = 0.5  # por debajo, la mano está de canto y aún no se sabe
+    _usual: int = field(default=0, init=False)  # hacia dónde miran los nudillos al señalar
+    _other: float | None = field(default=None, init=False)  # desde cuándo señala del otro lado
     _off: float | None = field(default=None, init=False)
     _held: float | None = field(default=None, init=False)
-    _low: float | None = field(default=None, init=False)
-    _plain: bool = field(default=True, init=False)  # estaba señalando sin más
-    _done: bool = field(default=False, init=False)
-    _up: bool = field(default=False, init=False)
+    _done: bool = field(default=True, init=False)  # al empezar, los dedos pueden estar ya arriba
+    _claims: bool = field(default=False, init=False)
 
     @property
     def claims(self) -> bool:
         """Los dedos levantados son de este gesto, no un clic."""
-        return self._up
+        return self._claims
 
     def reset(self) -> None:
-        self._began = self._off = self._held = self._low = None
-        self._done, self._up, self._plain = False, False, True
+        self._other = self._off = self._held = None
+        self._usual, self._done, self._claims = 0, True, False
 
-    def update(self, fingers: FingerState | None, palm: float, now: float, pressing: bool = False) -> bool:
+    def update(
+        self, fingers: FingerState | None, hand: HandObservation | None, now: float, pressing: bool = False
+    ) -> bool:
         """True una sola vez, cuando el gesto se ha mantenido lo suficiente.
 
         `pressing`: hay un botón pulsado, así que los dedos están haciendo clic.
         """
-        fired = False
-        # Señalando ya, el corazón puede subir para hacer clic: eso no es soltar la postura.
-        posed = fingers is not None and fingers.index and not fingers.ring
-        if fingers is None or not posed or (fingers.middle and not self._plain):
-            self._off = now if self._off is None else self._off
-            self._held, self._up, self._low = None, False, None
-            if now - self._off >= (self.lost_s if fingers is None else self.away_s):
-                self._began, self._plain, self._done = None, False, False
+        turn = hand.facing() if hand is not None and fingers is not None else 0.0
+        side = 0 if abs(turn) < self.flat else (1 if turn > 0 else -1)
+        pointing = fingers is not None and fingers.index and not fingers.middle and not fingers.ring
+        up = fingers is not None and pointing and fingers.pinky
+        if pointing and not up:
+            self._learn(side, now)
         else:
+            self._other = None
+        back = up and hand is not None and side != 0 and self._is_back(side, hand)
+        self._claims = up and (back or side == 0)  # girándola, el meñique tampoco es un clic
+        fired = False
+        if back and not pressing:
             self._off = None
-            self._began = now if self._began is None else self._began
-            self._low = None if fingers.pinky else (now if self._low is None else self._low)
-            alone = self._low is not None and now - self._low >= self.low_s
-            if pressing or (alone and now - self._began > self.together_s):
-                self._plain = True
-            self._up = fingers.pinky and not self._plain and palm > self.palm
-            self._held = (now if self._held is None else self._held) if self._up else None
-            if self._held is not None and not self._done and now - self._held >= self.hold_s:
+            self._held = now if self._held is None else self._held
+            if not self._done and now - self._held >= self.hold_s:
                 self._done = fired = True
+        else:
+            self._off = now if self._off is None else self._off
+            self._held = None
+            self._done = self._done or pressing
+            if not pressing and now - self._off >= (self.lost_s if fingers is None else self.away_s):
+                self._done = False
         return fired
+
+    def _is_back(self, side: int, hand: HandObservation) -> bool:
+        return side != self._usual if self._usual else hand.palm_to_camera() < 0
+
+    def _learn(self, side: int, now: float) -> None:
+        if side in (0, self._usual):
+            self._other = None
+        else:
+            self._other = now if self._other is None else self._other
+            if now - self._other >= self.learn_s:
+                self._usual, self._other = side, None

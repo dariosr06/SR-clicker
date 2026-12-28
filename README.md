@@ -33,7 +33,7 @@ py -3.12 -m venv .venv
 .venv\Scripts\pythonw abrir.pyw
 ```
 
-F8 activa y pausa. Levantar el pulgar es el clic izquierdo; el meñique, el derecho. Con el puño cerrado y la palma hacia la cámara, subirlo o bajarlo desplaza la página. Sacar a la vez el índice y el meñique abre la vista de tareas (Windows+Tab). En «Gestos…» se cambia todo esto y en «Calibrar…» se ajusta la zona a tu mano.
+F8 activa y pausa. Levantar el pulgar es el clic izquierdo; el meñique, el derecho. Con el puño cerrado y la palma hacia la cámara, subirlo o bajarlo desplaza la página. Levantar el índice y el meñique con el dorso hacia la cámara abre la vista de tareas (Windows+Tab). En «Gestos…» se cambia todo esto y en «Calibrar…» se ajusta la zona a tu mano.
 
 Los ajustes se guardan en `%APPDATA%\SR Clicker\ajustes.json`. No se guarda ninguna imagen.
 

@@ -127,9 +127,8 @@ class PointerController:
         """Antes que los clics: los dedos de este gesto no deben pulsar. @spec REQ-20"""
         shortcut = None
         if self.rock is not None:
-            palm = hand.palm_to_camera() if hand is not None and self._raised is not None else 0.0
             pressing = self.gestures is not None and self.gestures.held is not None
-            fired = self.rock.update(self._raised, palm, now, pressing)
+            fired = self.rock.update(self._raised, hand, now, pressing)
             # Con el ratón al mando se sigue mirando, para no tomar por nuevo un gesto de antes.
             if fired and self.state is not ControlState.YIELDED_TO_MOUSE:
                 shortcut = Shortcut.TASK_VIEW

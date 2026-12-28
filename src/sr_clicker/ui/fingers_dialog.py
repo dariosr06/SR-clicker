@@ -31,8 +31,8 @@ EXPLANATION = (
 SCROLL = "&Puño cerrado: desplazar al subirlo o bajarlo"
 TASK_VIEW = "Gesto de &rock: ver todas las ventanas (Windows+Tab)"
 HAND_HINT = (
-    "Los dos se hacen con la palma hacia la cámara. Para el de rock, saca el índice y el meñique a la vez, "
-    "desde el puño: si ya estabas señalando, levantar el meñique es su clic."
+    "El puño, con la palma hacia la cámara. El gesto de rock, índice y meñique levantados, "
+    "enseñando el dorso de la mano: así no se confunde con el clic del meñique."
 )
 MIDDLE_WARNING = "Con el corazón es más fácil que otro gesto, como teclear, parezca que señalas."
 

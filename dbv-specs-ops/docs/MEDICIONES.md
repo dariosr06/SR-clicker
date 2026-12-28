@@ -227,7 +227,7 @@ Sin cámara: la grabación de Dario del 26-12 (1917 fotogramas, 66 s) con sus ti
 - **Puño:** solo lo es la foto del puño; pulgar arriba, victoria, señalar y mano abierta, no. En la grabación hay 10 fotogramas parecidos a un puño, sueltos o de menos de 0,1 s seguidos.
 - **Activaciones solas:** 0 giros de rueda y 0 vistas de tareas, con todos los fotogramas, la mitad y un tercio.
 - **Clics:** sin cambios, 16/16, 32/32 y 48/48.
-- **Rock:** montado con el puño de la foto seguido de los fotogramas de Dario con el meñique arriba, 8 de 8 y ningún clic.
+- **Rock:** Dario probó la primera versión, con la palma, y fallaba. Ahora es con el dorso. Montado con sus fotogramas del meñique arriba y los nudillos girados, sale 8 de 8 y ningún clic. No hay ninguna grabación real del dorso: es lo primero que hay que probar.
 - **Aplicación entera** con el modelo real, la foto del puño moviéndose y un ratón simulado: sube, baja y se para al abrir la mano.
 - **No es una validación:** falta que lo pruebe Dario. La velocidad del desplazamiento está puesta a criterio.
 

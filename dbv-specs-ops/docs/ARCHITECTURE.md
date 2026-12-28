@@ -56,7 +56,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `FingerState` | Qué dedos están levantados y si eso es señalar: índice arriba, corazón y anular abajo. No mira pulgar ni meñique | REQ-12, REQ-15 |
 | `GestureInterpreter` *(v0.2)* | De dedos levantados a botones, según lo que elija el usuario; suelta los botones ante cualquier pausa | REQ-15, REQ-18 |
 | `FistScroller` *(v0.2)* | Del puño cerrado a giro de rueda, con el origen donde se cerró y una zona quieta alrededor | REQ-19 |
-| `RockSwitch` *(v0.2)* | Índice y meñique sacados a la vez: una orden por gesto | REQ-20 |
+| `RockSwitch` *(v0.2)* | Índice y meñique arriba enseñando el dorso: una orden por gesto | REQ-20 |
 | `PointerMapper` | Interfaz: de punto de imagen a pantalla | REQ-03 |
 | `ZoneMapper` | Zona rectangular por defecto | REQ-08 |
 | `HomographyMapper` | Zona calibrada con cuatro esquinas; rechaza puntos fuera de su rango válido | REQ-09 |
@@ -190,8 +190,9 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 
 - **Puño (REQ-19):** se envían giros de rueda, no el botón central, que además abriría enlaces o cerraría pestañas. La distancia se mide en palmas, para que dé igual lo cerca que esté la mano. Espera 0,2 s cerrado antes de empezar.
 - **El puntero vuelve atrás al cerrar el puño:** la rueda actúa donde está el puntero y al doblar el índice este baja. Se lleva a donde estaba 0,25 s antes de dejar de señalar.
-- **Rock (REQ-20) y clic del meñique son la misma postura**, y al señalar la palma ya mira a la cámara: la palma sola no los separa. Los separa cómo se llega: los dos dedos salen en menos de 0,35 s, o ya se estaba señalando. La palma se exige además, para descartar el dorso.
-- **Ante la duda, no es un rock:** al activar, tras un parón o si hay un botón pulsado, se supone que ya se señalaba. Un segundo Windows+Tab cerraría la vista. Con el ratón al mando se sigue mirando la mano, sin hacer nada.
+- **Rock (REQ-20) con el dorso:** con la palma sería la misma postura que el clic del meñique. Se intentó separarlos por cómo se llega a ella (REJECTED-07). Girar la mano sí se ve: los nudillos cambian de lado.
+- **No se mira qué mano dice el modelo que es,** porque con el dorso puede confundirse: se compara con el lado al que miran los nudillos cuando esa persona señala medio segundo seguido. Solo si aún no ha señalado se usa la mano que diga el modelo. De canto no se pulsa ni se abre nada.
+- **Ante la duda, no es un rock:** al activar, tras un parón o si hay un botón pulsado, hay que soltar la postura antes. Un segundo Windows+Tab cerraría la vista. Con el ratón al mando se sigue mirando la mano, sin hacer nada.
 - Windows+Tab se manda en una sola llamada, con las cuatro pulsaciones; si Windows la rechaza, se suelta la tecla Windows igualmente.
 
 ## 🔗 Integraciones externas
