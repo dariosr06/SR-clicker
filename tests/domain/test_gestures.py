@@ -426,3 +426,13 @@ def test_sin_accion_el_corazon_a_medias_no_corta_el_control(hand) -> None:
     before = desk.cursor
     desk.show(hand(0.6, 0.5, middle=112), 20)
     assert abs(desk.cursor.x - before.x) > 200
+
+
+@pytest.mark.parametrize(("reach", "presses"), [(1.0, 0), (1.15, 0), (1.25, 1)])
+def test_el_menique_hace_clic_sin_estirarlo_del_todo(hand, reach, presses) -> None:
+    """Recogido, el de Dario llega a 1,0 y moviendo la mano deprisa, a 1,15 un instante. @spec REQ-15"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(pinky=reach), 8)
+    desk.show(hand(pinky=0.9), 8)
+    assert desk.buttons() == [(RIGHT, True), (RIGHT, False)] * presses

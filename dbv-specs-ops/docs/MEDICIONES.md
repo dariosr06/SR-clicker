@@ -153,6 +153,22 @@ Aplicación completa con el modelo real, cámara simulada a 27 fps y ratón fals
 - Latencia propia: P95 de 19,1 y 22,0 ms (n=46 y 44), con un límite de 33.
 - Arranque: unos 3 s, la mitad en cargar MediaPipe.
 
+## Meñique a medio levantar (2026-12-28)
+
+A Dario también le costaba el meñique. La medida es la distancia de su punta a la muñeca en proporción a la de su nudillo: recogido da 0,8-1,0, estirado 1,77, y se exigía 1,35. Baja a 1,20 (y a 1,05 para darlo por recogido).
+
+| Levantado (por cálculo, sobre sus fases de reposo) | Antes | Ahora |
+|---|---|---|
+| 45 % o más | 120/120 | 120/120 |
+| 40 % | 28/30 | 30/30 |
+| 35 % | 10/30 | 24/30 |
+| 30 % | 2/30 | 4/30 |
+
+- Sin clics nuevos en la grabación de F0.7 ni en su sesión real de 95 s. Con 1,15 aparecían dos en esa sesión, al mover la mano deprisa: por eso no se baja más.
+- Ningún otro dedo se confunde con él: con el meñique arriba, el pulgar solo se cuela en los intentos en que lo levantó de verdad.
+- **El corazón, revisado con la misma sesión:** con su umbral nuevo (105°) habría podido hacer 2 clics de más en 95 s, uno en un tirón y otro al abrir la mano. Con 135° ninguno. En esa sesión el corazón no tenía acción. Dario lo ha probado después y le va bien; si aparecen dobles clics solos, empezar por aquí.
+- **No es una validación:** el gesto a medias está calculado, no grabado.
+
 ## Corazón que costaba leer (2026-12-28)
 
 Dario puso el doble clic en el corazón y solo salía levantándolo de forma muy clara. Dos causas:

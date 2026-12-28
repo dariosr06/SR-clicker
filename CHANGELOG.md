@@ -23,5 +23,6 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Corregido
 
+- El meñique se reconoce sin estirarlo del todo.
 - El corazón se reconoce sin estirarlo del todo, y levantarlo ya no se confunde con levantar también el pulgar.
 - Un clic hecho justo después de otro, en un sitio distinto, caía donde el primero.

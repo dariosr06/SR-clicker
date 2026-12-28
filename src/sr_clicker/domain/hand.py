@@ -135,7 +135,7 @@ class FingerReader:
     _middle: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
     _middle_click: _Switch = field(default_factory=lambda: _Switch(90, 105, True))
     _ring: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
-    _pinky: _Switch = field(default_factory=lambda: _Switch(1.20, 1.35, False, 0.35))
+    _pinky: _Switch = field(default_factory=lambda: _Switch(1.05, 1.20, False, 0.35))
 
     def reset(self) -> None:
         for finger in (self._thumb, self._index, self._middle, self._middle_click, self._ring, self._pinky):
