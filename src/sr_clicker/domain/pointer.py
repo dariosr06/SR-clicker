@@ -119,8 +119,8 @@ class PointerController:
     def look(self, hand: HandObservation | None) -> ImagePoint | None:
         """Dónde está la punta del índice, si la mano está señalando. No mueve nada."""
         usable = hand is not None and hand.is_finite()
-        self._raised = self.fingers.read(hand) if hand is not None and usable else None
         middle_free = self.gestures is not None and self.gestures.uses(Finger.MIDDLE)
+        self._raised = self.fingers.read(hand, middle_free) if hand is not None and usable else None
         pointing = self._raised is not None and self._raised.is_pointing(middle_free)
         return hand.index_tip() if hand is not None and pointing else None
 

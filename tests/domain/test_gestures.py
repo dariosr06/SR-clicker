@@ -13,7 +13,7 @@ import dataclasses
 import pytest
 
 from sr_clicker.domain.control import ControlEvent, ControlState, ControlStateMachine, CursorReading
-from sr_clicker.domain.geometry import ScreenPx, ScreenSize
+from sr_clicker.domain.geometry import ScreenPx, ScreenSize, WorldPoint
 from sr_clicker.domain.gestures import Finger, FingerAction, GestureInterpreter, MouseButton
 from sr_clicker.domain.pointer import MoveTo, PointerController
 from sr_clicker.domain.smoothing import PointSmoother
@@ -386,3 +386,43 @@ def test_con_la_mano_temblando_se_puede_hacer_doble_clic_sin_prisa(hand) -> None
     desk.show(hand(), 5)
     assert desk.doubles == [False, True]
     assert len({place for *_, place in desk.log}) == 1
+
+
+def victory(hand):
+    """La V con el pulgar recogido sobre el anular. Como en la foto de MediaPipe: la articulación del
+    corazón queda a 0,63 del pulgar y la del anular, a 0,26."""
+    pose = hand(middle=170)
+    world = list(pose.world)
+    world[4], world[10], world[12] = (
+        WorldPoint(-0.004, 0.14, 0), WorldPoint(0.059, 0.14, 0), WorldPoint(0.118, 0.164, 0)
+    )
+    return dataclasses.replace(pose, world=tuple(world))
+
+
+def test_levantar_el_corazon_no_parece_levantar_tambien_el_pulgar(hand) -> None:
+    """Dos dedos a la vez no pulsan nada: el doble clic del corazón se perdía. @spec REQ-18"""
+    desk = Desk(bindings={Finger.THUMB: FingerAction.RIGHT_CLICK, Finger.MIDDLE: FingerAction.DOUBLE_CLICK})
+    desk.show(hand(), 20)
+    desk.show(victory(hand), 8)
+    desk.show(hand(), 8)
+    assert desk.buttons() == [(LEFT, True), (LEFT, False)] * 2
+
+
+@pytest.mark.parametrize(("angle", "presses"), [(80, 0), (112, 1)])
+def test_el_corazon_hace_clic_sin_estirarlo_del_todo(hand, angle, presses) -> None:
+    """Señalando, el de Dario se queda en 80° como mucho. @spec REQ-18"""
+    desk = Desk(bindings={Finger.MIDDLE: FingerAction.LEFT_CLICK})
+    desk.show(hand(), 20)
+    desk.show(hand(middle=angle), 8)
+    desk.show(hand(), 8)
+    assert desk.buttons() == [(LEFT, True), (LEFT, False)] * presses
+
+
+def test_sin_accion_el_corazon_a_medias_no_corta_el_control(hand) -> None:
+    """@spec REQ-12"""
+    desk = Desk()
+    desk.show(hand(), 20)
+    desk.show(hand(middle=112), 10)
+    before = desk.cursor
+    desk.show(hand(0.6, 0.5, middle=112), 20)
+    assert abs(desk.cursor.x - before.x) > 200

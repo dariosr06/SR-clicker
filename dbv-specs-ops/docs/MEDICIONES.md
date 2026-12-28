@@ -153,6 +153,24 @@ Aplicación completa con el modelo real, cámara simulada a 27 fps y ratón fals
 - Latencia propia: P95 de 19,1 y 22,0 ms (n=46 y 44), con un límite de 33.
 - Arranque: unos 3 s, la mitad en cargar MediaPipe.
 
+## Corazón que costaba leer (2026-12-28)
+
+Dario puso el doble clic en el corazón y solo salía levantándolo de forma muy clara. Dos causas:
+
+- **El pulgar parecía levantado.** Se medía por su distancia a la articulación del corazón, que se aleja al hacer la V. Con dos dedos arriba no se pulsa nada. En la foto de la V, con el pulgar recogido, esa medida da 0,63 y el límite es 0,60. Ahora tiene que separarse también del anular: ahí da 0,26.
+- **Listón alto sin medir:** 135°. Señalando, su corazón no pasa de unos 80° (sin contar los ratos en que abrió la mano). Con acción asignada baja a 105°; sin ella sigue en 135°, porque ahí corta el control.
+
+Prueba: sus 15 fases de reposo de F0.7 con el corazón levantado por cálculo, a seis alturas y dos velocidades.
+
+| | Antes | Ahora |
+|---|---|---|
+| Estirado del todo y rápido (0,1 s) | 2/15 | 15/15 |
+| A medias, 126° | 14/30 | 30/30 |
+| Todos los casos | 136/180 | 180/180 |
+
+- En la grabación completa, con el corazón asignado: mismos clics de pulgar y meñique, y ninguno del corazón.
+- **No es una validación:** el gesto está calculado, no grabado. Tampoco se ha medido si el anular se le levanta con el corazón.
+
 ## Doble clic sin prisa (2026-12-27)
 
 Dario no conseguía hacer dobles clics. Sus ajustes explican por qué: tiene el **clic izquierdo en el meñique** y una zona calibrada de un 25 % de la imagen, donde el mismo temblor recorre en pantalla el doble que con la zona de fábrica. Se montaron dobles toques con su grabación de F0.7, repitiendo cada intento y acelerándolo, con una zona de ese tamaño:

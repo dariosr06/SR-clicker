@@ -17,7 +17,7 @@ from .geometry import ImagePoint, WorldPoint
 
 LANDMARKS = 21
 # Numeración de MediaPipe.
-WRIST, THUMB_TIP, INDEX_TIP, MIDDLE_PIP, MIDDLE_MCP = 0, 4, 8, 10, 9
+WRIST, THUMB_TIP, INDEX_TIP, MIDDLE_PIP, MIDDLE_MCP, RING_PIP = 0, 4, 8, 10, 9, 14
 PINKY_MCP, PINKY_TIP = 17, 20
 INDEX, MIDDLE, RING = (5, 6, 8), (9, 10, 12), (13, 14, 16)  # nudillo, articulación media y punta
 
@@ -125,23 +125,32 @@ class FingerReader:
     En 3D porque al señalar a la pantalla el dedo apunta a la cámara y en la imagen parece
     corto. Umbrales medidos en F0.5 y F0.7 (docs/MEDICIONES.md); el índice relajado se queda en 139°. Corazón y anular cuentan como
     levantados mientras no se vean recogidos: ante la duda, no se controla.
+
+    El corazón tiene dos listones. Si corta el control, alto, para no cortarlo por nada. Si hace
+    clic, bajo: señalando se queda en 80° como mucho, y de frente a la cámara parece más doblado.
     """
 
     _thumb: _Switch = field(default_factory=lambda: _Switch(0.45, 0.60, False, 0.25))
     _index: _Switch = field(default_factory=lambda: _Switch(120, 135, False))
     _middle: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
+    _middle_click: _Switch = field(default_factory=lambda: _Switch(90, 105, True))
     _ring: _Switch = field(default_factory=lambda: _Switch(115, 135, True))
     _pinky: _Switch = field(default_factory=lambda: _Switch(1.20, 1.35, False, 0.35))
 
     def reset(self) -> None:
-        for finger in (self._thumb, self._index, self._middle, self._ring, self._pinky):
+        for finger in (self._thumb, self._index, self._middle, self._middle_click, self._ring, self._pinky):
             finger.reset()
 
-    def read(self, hand: HandObservation) -> FingerState:
+    def read(self, hand: HandObservation, middle_free: bool = False) -> FingerState:
+        """`middle_free`: el corazón tiene una acción (REQ-18)."""
+        middle, middle_click = (s.update(hand.straightness(MIDDLE)) for s in (self._middle, self._middle_click))
+        # Al levantar el corazón, su articulación se aleja del pulgar y parecería que sube él: el
+        # pulgar solo está arriba si se separa también del anular.
+        thumb = min(hand.ratio(THUMB_TIP, joint, WRIST, MIDDLE_MCP) for joint in (MIDDLE_PIP, RING_PIP))
         return FingerState(
-            thumb=self._thumb.update(hand.ratio(THUMB_TIP, MIDDLE_PIP, WRIST, MIDDLE_MCP)),
+            thumb=self._thumb.update(thumb),
             index=self._index.update(hand.straightness(INDEX)),
-            middle=self._middle.update(hand.straightness(MIDDLE)),
+            middle=middle_click if middle_free else middle,
             ring=self._ring.update(hand.straightness(RING)),
             pinky=self._pinky.update(hand.ratio(PINKY_TIP, WRIST, PINKY_MCP, WRIST)),
         )

@@ -21,7 +21,7 @@
 - **2026-12-26 - Usar lo que existe:** criterio de Dario. Antes de programar una pieza, buscar si MediaPipe, OpenCV o la librería de los autores ya la trae.
 - **2026-12-26 - Clics con pulgar (izquierdo) y meñique (derecho), personalizables:** decisión de Dario para v0.2. Por eso la pose de señalar no mira esos dos dedos.
 - **2026-12-26 - Retardo de la cámara aceptado:** decisión de Dario, riesgo asumido. Iriun por Wi-Fi tarda 220 ms y no hay otra cámara. Se sigue construyendo; RNF-02 a RNF-04 quedan sin evaluar hasta tener una mejor. No se cambian los umbrales.
-- **2026-12-26 - Dedos elegibles: pulgar, corazón y meñique** (petición de Dario). El anular no se ofrece: sin él doblado no habría forma de distinguir una mano abierta, y al subirlo arrastra a los vecinos. Levantar el corazón solo aún no se ha medido con la mano de Dario; en su grabación se queda por debajo de 78° cuando suben otros, y cuenta como levantado desde 135°. Un dedo sin acción no cuenta para nada.
+- **2026-12-26 - Dedos elegibles: pulgar, corazón y meñique** (petición de Dario). El anular no se ofrece: sin él doblado no habría forma de distinguir una mano abierta, y al subirlo arrastra a los vecinos. El corazón con acción cuenta como levantado desde 105° (sin acción, 135°); señalando, el de Dario no pasa de 80°. Un dedo sin acción no cuenta para nada.
 - **2026-12-26 - La comprobación de la calibración enseña dónde cae el puntero.** Acertar a ciegas a menos de 60 px son unos 3 cm de cada metro de zona: no mediría la calibración, sino la puntería. Así comprueba que con esa zona se llega al centro y se está quieto.
 - **2026-12-26 - PySide6 para la ventana** (Dario). 6.12.1, LGPL usada sin modificar. Con `QPainter`, siempre `with`: una excepción con el pintor abierto tumba el proceso.
 - **2026-12-26 - F2.1 a F2.4 en `src/`:** cámara, modelo, puntero, tecla y bucle. `lab/puntero.py` es ya solo una ventana provisional encima; `lab/entrada_windows.py` y el ensayo del control se retiraron.
@@ -47,6 +47,7 @@
 - OpenBLAS (NumPy) reserva memoria por núcleo al importarse: fijar `OPENBLAS_NUM_THREADS=1` antes de `import numpy` ahorra unos 350 MB.
 - Al medir con cámara, elegir las zonas de la imagen por su parecido con la señal conocida, no por cuánto cambian: si no, una persona moviéndose falsea el resultado.
 - «No usa la red» hay que comprobarlo mirando las conexiones del proceso: una librería puede conectarse por su cuenta.
+- La medida de un dedo no puede apoyarse en otro que también se mueve: el pulgar se medía contra el corazón y la V parecía «dos dedos».
 - Medir los gestos con los ajustes reales de Dario (dedo y zona), no con los de fábrica: los umbrales en píxeles dependen del tamaño de la zona.
 - La tecla de pausa no puede depender del hilo de la ventana.
 
