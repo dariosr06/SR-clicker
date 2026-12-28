@@ -22,6 +22,7 @@ class HandObservation <<valor>> {
   handedness: Handedness
   confidence: float
   index_tip(): ImagePoint
+  palm_to_camera(): float
 }
 enum Handedness {
   Left
@@ -86,6 +87,17 @@ class GestureInterpreter {
   update(fingers, p, now): ScreenPx, ButtonAction[]
   interrupt(fingers)
   release_all(fingers): ButtonAction[]
+  block(finger)
+}
+class FistScroller {
+  active: bool
+  update(hand, now): int
+  reset()
+}
+class RockSwitch {
+  claims: bool
+  update(fingers, palm, now): bool
+  reset()
 }
 class ControlStateMachine {
   state: ControlState
@@ -144,6 +156,8 @@ PointerController *-- CursorArbiter
 PointerController *-- Reacquisition
 PointerController *-- FingerReader
 PointerController o-- GestureInterpreter
+PointerController o-- FistScroller
+PointerController o-- RockSwitch
 PointerController *-- HandPresence
 CursorArbiter ..> CursorReading
 HandPresence ..> ControlState

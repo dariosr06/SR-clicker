@@ -255,3 +255,37 @@ def test_un_guardado_que_falla_se_reintenta_al_cerrar(qt, monkeypatch) -> None:
     store.broken = False
     application.close()
     assert store.settings.mirror is False and application.window.unsaved == ""
+
+
+# --- Gestos de la mano entera ---
+
+
+def test_apagar_y_encender_los_gestos(bench, dialog, closed) -> None:
+    """@spec REQ-19, REQ-20"""
+    rig, window = bench
+    assert dialog.scroll.isChecked() and dialog.task_view.isChecked()
+    dialog.scroll.click()
+    dialog.task_view.click()
+    assert not window.settings.scroll and not window.settings.task_view
+    rig.loop.toggle()
+    rig.run(closed(0.5), 10)
+    window.refresh()
+    assert "Desplazando" not in window.state.text()
+    dialog.reset.click()
+    assert window.settings.scroll and window.settings.task_view
+    rig.run(closed(0.5), 10)
+    window.refresh()
+    assert "Desplazando" in window.state.text()
+
+
+def test_arranca_con_lo_guardado(qt, closed) -> None:
+    """@spec REQ-13, REQ-19"""
+    rig = Rig()
+    window = MainWindow(rig.loop, settings=Settings(scroll=False))
+    window._timer.stop()
+    rig.run(n=3)
+    rig.loop.toggle()
+    rig.run(closed(0.5), 10)
+    rig.run(closed(0.2), 20)
+    assert rig.pointer.wheel == []
+    window.deleteLater()

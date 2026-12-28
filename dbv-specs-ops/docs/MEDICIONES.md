@@ -219,6 +219,18 @@ La 1.5.0 abre una conexión a Google al cerrar el modelo (RNF-08). Se comparó c
 - **Queda menos margen:** el límite de RNF-05 es un P95 de 33 ms. Falta medirlo con Iriun en marcha, que también gasta procesador.
 - OpenCV baja de la 5.1 a la 4.11: hay que comprobar que abre la cámara igual.
 
+## Puño y gesto de rock (2026-12-28)
+
+Sin cámara: la grabación de Dario del 26-12 (1917 fotogramas, 66 s) con sus tiempos reales, y las fotos de MediaPipe.
+
+- **La palma:** se calcula con la muñeca y los nudillos del índice y del meñique en 3D. En las fotos da de 0,75 a 0,99 de frente. En la grabación, señalando, está casi siempre por encima de 0,75: por eso no basta para separar el rock del clic del meñique. La grabación no guarda qué mano dijo el modelo; se supuso la que deja la palma de frente, que es el caso más exigente.
+- **Puño:** solo lo es la foto del puño; pulgar arriba, victoria, señalar y mano abierta, no. En la grabación hay 10 fotogramas parecidos a un puño, sueltos o de menos de 0,1 s seguidos.
+- **Activaciones solas:** 0 giros de rueda y 0 vistas de tareas, con todos los fotogramas, la mitad y un tercio.
+- **Clics:** sin cambios, 16/16, 32/32 y 48/48.
+- **Rock:** montado con el puño de la foto seguido de los fotogramas de Dario con el meñique arriba, 8 de 8 y ningún clic.
+- **Aplicación entera** con el modelo real, la foto del puño moviéndose y un ratón simulado: sube, baja y se para al abrir la mano.
+- **No es una validación:** falta que lo pruebe Dario. La velocidad del desplazamiento está puesta a criterio.
+
 ## Repetir las medidas
 
 Desde la raíz del proyecto:

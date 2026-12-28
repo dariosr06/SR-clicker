@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -50,6 +51,19 @@ def make_hand(
     return HandObservation(tuple(image), tuple(world), Handedness.RIGHT, 0.9)
 
 
+def make_fist(y: float = 0.5) -> HandObservation:
+    """Puño con la palma a la cámara y los nudillos a esa altura de la imagen."""
+    made = make_hand(0.5, y, index=40)
+    image = [ImagePoint(0.5, y)] * 21
+    image[0] = ImagePoint(0.5, y + 0.2)
+    return replace(made, landmarks=tuple(image), handedness=Handedness.LEFT)
+
+
 @pytest.fixture
 def hand():
     return make_hand
+
+
+@pytest.fixture
+def closed():
+    return make_fist

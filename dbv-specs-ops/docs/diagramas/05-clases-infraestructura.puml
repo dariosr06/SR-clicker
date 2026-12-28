@@ -20,6 +20,8 @@ package "application.ports" {
     any_button_down(): bool
     move_to(p: ScreenPx): Result
     button(a: ButtonAction): Result
+    scroll(units: int): Result
+    task_view(): Result
     release_all()
     confirm_releases()
   }

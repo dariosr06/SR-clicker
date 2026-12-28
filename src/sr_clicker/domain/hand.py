@@ -61,6 +61,20 @@ class HandObservation:
         size = self.distance(c, d)
         return self.distance(a, b) / size if size else 0.0
 
+    def thumb_gap(self) -> float:
+        """Lo que se separa el pulgar, en palmas. Al levantar el corazón, su articulación se aleja del
+        pulgar y parecería que sube él: solo está arriba si se separa también del anular."""
+        return min(self.ratio(THUMB_TIP, joint, WRIST, MIDDLE_MCP) for joint in (MIDDLE_PIP, RING_PIP))
+
+    def palm_to_camera(self) -> float:
+        """1 si la palma mira a la cámara, 0 de canto y -1 si se ve el dorso."""
+        o, a, b = (self.world[k] for k in (WRIST, INDEX[0], PINKY_MCP))
+        u, v = (a.x - o.x, a.y - o.y, a.z - o.z), (b.x - o.x, b.y - o.y, b.z - o.z)
+        x, y, z = u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]
+        size = math.hypot(x, y, z)
+        side = 1 if self.handedness is Handedness.LEFT else -1
+        return side * z / size if size else 0.0
+
 
 @dataclass(frozen=True, slots=True)
 class FingerState:
@@ -144,11 +158,8 @@ class FingerReader:
     def read(self, hand: HandObservation, middle_free: bool = False) -> FingerState:
         """`middle_free`: el corazón tiene una acción (REQ-18)."""
         middle, middle_click = (s.update(hand.straightness(MIDDLE)) for s in (self._middle, self._middle_click))
-        # Al levantar el corazón, su articulación se aleja del pulgar y parecería que sube él: el
-        # pulgar solo está arriba si se separa también del anular.
-        thumb = min(hand.ratio(THUMB_TIP, joint, WRIST, MIDDLE_MCP) for joint in (MIDDLE_PIP, RING_PIP))
         return FingerState(
-            thumb=self._thumb.update(thumb),
+            thumb=self._thumb.update(hand.thumb_gap()),
             index=self._index.update(hand.straightness(INDEX)),
             middle=middle_click if middle_free else middle,
             ring=self._ring.update(hand.straightness(RING)),

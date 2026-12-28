@@ -73,6 +73,8 @@ class FakePointer:
         self.locked = False
         self.confirmed = 0
         self.before_press = lambda: None
+        self.wheel: list[int] = []
+        self.task_views = 0
 
     def screen_size(self):
         return Ok(SCREEN)
@@ -93,6 +95,14 @@ class FakePointer:
             self.before_press()
             self.pressed += 1
         (self.held.add if action.pressed else self.held.discard)(action.button)
+        return Ok(None)
+
+    def scroll(self, units: int):
+        self.wheel.append(units)
+        return Ok(None)
+
+    def task_view(self):
+        self.task_views += 1
         return Ok(None)
 
     def confirm_releases(self) -> None:

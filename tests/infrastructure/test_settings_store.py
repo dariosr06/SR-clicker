@@ -25,6 +25,8 @@ MINE = Settings(
     False,
     {Finger.THUMB: None, Finger.MIDDLE: FingerAction.DOUBLE_CLICK, Finger.PINKY: FingerAction.LEFT_CLICK},
     CalibrationProfile(CORNERS, "0", (1280, 720)),
+    scroll=False,
+    task_view=False,
 )
 
 
@@ -55,6 +57,8 @@ def test_un_fichero_danado_no_impide_arrancar(path, content) -> None:
         ("zona", {"x": float("nan"), "y": 0.5, "ancho": 0.5, "alto": 0.5}),
         ("espejo", "sí"),
         ("clics", 1),
+        ("desplazar", 0),
+        ("vista_tareas", "no"),
         ("dedos", {"THUMB": "VOLAR"}),
         ("dedos", [1]),
         ("calibracion", {"esquinas": [[0, 0]] * 4, "camara": "0", "imagen": [1, 1]}),
@@ -67,7 +71,10 @@ def test_un_ajuste_estropeado_no_arrastra_a_los_demas(path, key, bad) -> None:
     store.save(MINE)
     raw = json.loads(path.read_text(encoding="utf-8"))
     path.write_text(json.dumps(raw | {key: bad}), encoding="utf-8")
-    field = {"zona": "zone", "espejo": "mirror", "clics": "clicks", "dedos": "bindings", "calibracion": "calibration"}
+    field = {
+        "zona": "zone", "espejo": "mirror", "clics": "clicks", "dedos": "bindings",
+        "calibracion": "calibration", "desplazar": "scroll", "vista_tareas": "task_view",
+    }  # fmt: skip
     loaded, usual = store.load(), Settings()
     for name in field.values():
         assert getattr(loaded, name) == getattr(usual if name == field[key] else MINE, name)

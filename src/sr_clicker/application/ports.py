@@ -70,6 +70,14 @@ class PointerDevice(Protocol):
 
     def button(self, action: ButtonAction) -> Result[None]: ...
 
+    def scroll(self, units: int) -> Result[None]:
+        """Gira la rueda: 120 es un paso, positivo hacia arriba."""
+        ...
+
+    def task_view(self) -> Result[None]:
+        """Abre o cierra la vista con todas las ventanas."""
+        ...
+
     def release_all(self) -> None:
         """Repetible. Lo que no se pueda soltar queda pendiente para la próxima."""
         ...

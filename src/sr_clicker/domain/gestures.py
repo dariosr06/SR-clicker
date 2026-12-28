@@ -150,6 +150,11 @@ class GestureInterpreter:
         self._anchor = self._origin = None
         return actions
 
+    def block(self, finger: Finger) -> None:
+        """Ese dedo está haciendo otro gesto: no pulsa hasta que se baje."""
+        if self._finger is not finger or self._held is None:
+            self._locked.add(finger)
+
     def interrupt(self, fingers: FingerState) -> None:
         """La mano hace otra cosa que señalar: hay que bajar los dedos antes de pulsar."""
         self._not_pointing += 1

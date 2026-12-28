@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import ctypes
 import threading
 import time
 from types import SimpleNamespace
@@ -27,12 +28,14 @@ class Desktop:
 
     def __init__(self) -> None:
         self.flags: list[int] = []
+        self.sent: list[tuple] = []
         self.accepts = True
         self.elevated = False
         self.down: set[int] = set()
         self.now = 100.0
 
     def send(self, *inputs) -> bool:
+        self.sent.append(inputs)
         if self.accepts:
             self.flags += [i.flags for i in inputs]
         return self.accepts
@@ -187,3 +190,32 @@ def test_tecla_global_avisa_y_se_suelta() -> None:
     again = win.GlobalHotkey(pressed.set, f24)
     assert isinstance(again.start(), Ok)
     again.stop()
+
+
+def test_el_tamano_de_input_es_el_de_windows() -> None:
+    """Si no cuadra, SendInput no hace nada: son 40 bytes en 64 bits."""
+    assert ctypes.sizeof(win._Input) == 40
+
+
+@pytest.mark.parametrize("units", [120, -30])
+def test_la_rueda_lleva_el_signo(desktop, units) -> None:
+    """@spec REQ-19"""
+    assert isinstance(win.WindowsPointer().scroll(units), Ok)
+    ((wheel,),) = desktop.sent
+    assert wheel.flags == 0x0800 and ctypes.c_int32(wheel.data).value == units
+
+
+def test_la_vista_de_tareas_suelta_todas_las_teclas(desktop) -> None:
+    """@spec REQ-20"""
+    assert isinstance(win.WindowsPointer().task_view(), Ok)
+    (keys,) = desktop.sent
+    assert [(k.key, bool(k.flags & 2)) for k in keys] == [(0x5B, False), (9, False), (9, True), (0x5B, True)]
+
+
+def test_si_windows_no_deja_no_se_queda_la_tecla_windows_pulsada(desktop) -> None:
+    """@spec REQ-20, RNF-09"""
+    desktop.accepts = False
+    pointer = win.WindowsPointer()
+    assert isinstance(pointer.scroll(120), Err) and isinstance(pointer.task_view(), Err)
+    (last,) = desktop.sent[-1]
+    assert last.key == 0x5B and last.flags & 2

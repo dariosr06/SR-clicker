@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 
 import pytest
 from fakes import FRAME, SCREEN, FakePointer, FakeSource, FakeTracker, Rig
@@ -18,8 +19,9 @@ from sr_clicker.application import control_loop as cl
 from sr_clicker.application.control_loop import ControlLoop
 from sr_clicker.domain.control import ControlState, ControlStateMachine
 from sr_clicker.domain.gestures import GestureInterpreter, MouseButton
+from sr_clicker.domain.hand import Handedness
 from sr_clicker.domain.pointer import PointerController
-from sr_clicker.domain.result import Ok
+from sr_clicker.domain.result import Err, Ok
 from sr_clicker.domain.smoothing import PointSmoother
 
 S = ControlState
@@ -299,3 +301,59 @@ def test_con_hilos_de_verdad_f8_no_espera_al_modelo_atascado(hand) -> None:
     free.set()
     loop.stop()
     assert source.closed == 1
+
+
+# --- Gestos de la mano entera ---
+
+
+def test_el_puno_gira_la_rueda_y_se_ve_en_el_estado(hand, closed) -> None:
+    """@spec REQ-19"""
+    rig = Rig()
+    rig.loop.set_gestures(True, True)
+    rig.run(n=3)
+    rig.loop.toggle()
+    rig.run(hand(), 10)
+    rig.run(closed(0.5), 10)
+    assert rig.loop.snapshot().scrolling
+    rig.run(closed(0.8), 20)
+    assert sum(rig.pointer.wheel) < 0
+    rig.loop.toggle()
+    before = len(rig.pointer.wheel)
+    rig.run(closed(0.2), 20)
+    assert len(rig.pointer.wheel) == before and not rig.loop.snapshot().scrolling
+
+
+def test_apagados_no_hacen_nada(hand, closed) -> None:
+    """@spec REQ-19, REQ-20"""
+    rig = Rig()
+    rig.loop.set_gestures(False, False)
+    rig.run(n=3)
+    rig.loop.toggle()
+    rig.run(closed(0.5), 10)
+    rig.run(closed(0.8), 20)
+    rig.run(replace(hand(pinky=1.7), handedness=Handedness.LEFT), 20)
+    assert rig.pointer.wheel == [] and rig.pointer.task_views == 0
+
+
+def test_la_vista_de_tareas_se_pide_una_vez(hand, closed) -> None:
+    """@spec REQ-20"""
+    rig = Rig()
+    rig.loop.set_gestures(True, True)
+    rig.run(n=3)
+    rig.loop.toggle()
+    rig.run(closed(0.5), 10)
+    rig.run(replace(hand(pinky=1.7), handedness=Handedness.LEFT), 60)
+    assert rig.pointer.task_views == 1 and rig.pointer.pressed == 0
+    assert rig.loop.snapshot().clicks_blocked == ()
+
+
+def test_si_windows_rechaza_la_rueda_se_para(closed) -> None:
+    """@spec RNF-09"""
+    rig = Rig()
+    rig.loop.set_gestures(True, True)
+    rig.pointer.scroll = lambda units: Err("rechazada")
+    rig.run(n=3)
+    rig.loop.toggle()
+    rig.run(closed(0.5), 10)
+    rig.run(closed(0.8), 20)
+    assert rig.loop.state is ControlState.PAUSED and rig.notice == "rechazada"

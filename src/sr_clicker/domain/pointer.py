@@ -8,7 +8,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections import deque
+from dataclasses import dataclass, field, replace
 from typing import TypeAlias
 
 from .control import (
@@ -24,6 +25,7 @@ from .geometry import ImagePoint, ScreenNorm, ScreenPx, ScreenSize
 from .gestures import ButtonAction, Finger, GestureInterpreter
 from .hand import FingerReader, FingerState, HandObservation
 from .mapping import PointerMapper, ZoneMapper
+from .poses import Extra, FistScroller, RockSwitch, Shortcut, Wheel
 from .smoothing import NOMINAL_FPS, PointSmoother, Reacquisition
 
 
@@ -32,6 +34,7 @@ class Hold:
     """No mover el puntero."""
 
     buttons: tuple[ButtonAction, ...] = ()
+    extra: Extra | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +43,7 @@ class MoveTo:
 
     target: ScreenPx
     buttons: tuple[ButtonAction, ...] = ()
+    extra: Extra | None = None
 
 
 PointerCommand: TypeAlias = Hold | MoveTo
@@ -60,9 +64,13 @@ class PointerController:
     fingers: FingerReader = field(default_factory=FingerReader)
     reacquisition: Reacquisition = field(default_factory=Reacquisition)
     gestures: GestureInterpreter | None = None  # sin él no hay clics
+    scroller: FistScroller | None = None
+    rock: RockSwitch | None = None
+    rewind_s: float = 0.25  # al cerrar el puño, el índice baja y arrastra el puntero
     verdict: CursorVerdict = field(default=CursorVerdict.OURS, init=False)
     _last_target: ScreenPx | None = field(default=None, init=False)
     _raised: FingerState | None = field(default=None, init=False)
+    _trail: deque[tuple[float, ScreenPx]] = field(default_factory=deque, init=False)
 
     @property
     def screen(self) -> ScreenSize:
@@ -92,6 +100,7 @@ class PointerController:
         before = self.state
         target = self._target(hand)
         self._judge_mouse(cursor, now)
+        shortcut = self._rock(hand, now)
         event = self.presence.update(target is not None, now)
         if event is not None:
             self.machine.on_event(event)
@@ -104,6 +113,48 @@ class PointerController:
             command = Hold(self.gestures.release_all(self._raised))
         elif self._raised is not None and self.gestures is not None:
             self.gestures.interrupt(self._raised)
+        if shortcut is not None:
+            command = replace(command, extra=shortcut)
+        elif target is None and not command.buttons:  # primero soltar donde está; luego, moverse
+            command = self._scroll(command, hand, cursor, now)
+        elif self.scroller is not None and self.state is ControlState.TRACKING:
+            self.scroller.reset()
+        elif self.scroller is not None:
+            self.scroller.update(None, now)  # aún puede ser un índice mal leído
+        return command
+
+    def _rock(self, hand: HandObservation | None, now: float) -> Shortcut | None:
+        """Antes que los clics: los dedos de este gesto no deben pulsar. @spec REQ-20"""
+        shortcut = None
+        if self.rock is not None:
+            palm = hand.palm_to_camera() if hand is not None and self._raised is not None else 0.0
+            pressing = self.gestures is not None and self.gestures.held is not None
+            fired = self.rock.update(self._raised, palm, now, pressing)
+            # Con el ratón al mando se sigue mirando, para no tomar por nuevo un gesto de antes.
+            if fired and self.state is not ControlState.YIELDED_TO_MOUSE:
+                shortcut = Shortcut.TASK_VIEW
+            if self.rock.claims and self.gestures is not None:
+                for finger in Finger:
+                    self.gestures.block(finger)
+        return shortcut
+
+    def _scroll(
+        self, command: PointerCommand, hand: HandObservation | None, cursor: CursorReading, now: float
+    ) -> PointerCommand:
+        """La rueda actúa donde está el puntero: al empezar vuelve adonde apuntaba. @spec REQ-19"""
+        if self.scroller is not None and self.state is ControlState.YIELDED_TO_MOUSE:
+            self.scroller.reset()
+            self._trail.clear()
+        elif self.scroller is not None:
+            was_active = self.scroller.active
+            units = self.scroller.update(hand if self._raised is not None else None, now)
+            if self.scroller.active and not was_active and self._trail and now - self._trail[-1][0] < 1.0:
+                aim = self._trail[-1][0] - self.rewind_s
+                self._last_target = min(self._trail, key=lambda seen: abs(seen[0] - aim))[1]
+                self.arbiter.note_request(cursor.position, self._last_target)
+                command = MoveTo(self._last_target, command.buttons)
+            elif units:
+                command = replace(command, extra=Wheel(units))
         return command
 
     def _forget(self) -> None:
@@ -113,6 +164,10 @@ class PointerController:
         self.presence.reset()
         self.fingers.reset()
         self.verdict = CursorVerdict.OURS
+        self._trail.clear()
+        for gesture in (self.scroller, self.rock):
+            if gesture is not None:
+                gesture.reset()
         if self.gestures is not None:
             self.gestures.release_all()
 
@@ -158,6 +213,9 @@ class PointerController:
             if was_frozen and not self.gestures.frozen:
                 pixel = self._last_target or cursor.position
                 self.reacquisition.begin(ScreenNorm.from_px(pixel, self.screen), smooth, now)
+        self._trail.append((now, pixel))
+        while now - self._trail[0][0] > 4 * self.rewind_s:
+            self._trail.popleft()
         # Repetir el mismo píxel devolvería a su sitio un ratón que se mueve despacio y nunca
         # se notaría que lo están usando.
         command: PointerCommand = Hold(buttons)

@@ -15,6 +15,7 @@
 *Registro de por qué se tomaron ciertas rutas (ej. cambios en librerías, arquitectura o patrones). Formato: `- **AAAA-MM-DD - Título:** decisión y motivo.`*
 
 - **2026-12-27 - El doble clic se decide por tiempo y distancia al primer toque**, no porque el puntero siga clavado. Dario usa el meñique para el clic izquierdo y una zona pequeña: así fallaban los dobles tranquilos. Dos clics sueltos a menos de 100 px y de 1 s cuentan como doble. Un toque nunca es doble por defecto: abriría lo que solo se quiere seleccionar y pulsaría dos veces los botones; para eso está la acción «Doble clic» de un dedo. Medidas en `docs/MEDICIONES.md`.
+- **2026-12-28 - Puño para desplazar y gesto de rock para Windows+Tab** (Dario). El puño actúa mientras está cerrado; el rock, una vez y sin mantenerlo. El rock y el clic del meñique son la misma postura: se separan por si los dos dedos salen a la vez o ya se señalaba, no por la palma. Detalle en `ARCHITECTURE.md`.
 - **2026-12-27 - MediaPipe fijado en la 0.10.21** (Dario). La 1.5.0 se conecta a Google al cerrar el modelo y no se puede apagar; incumplía RNF-08. La 0.10.21 detecta igual y tarda unos 8 ms más. No subir de versión sin pasar `test_no_network.py`. Medidas en `docs/MEDICIONES.md`.
 - **2026-12-26 - Control con el índice y uso en el escritorio:** decisión de Dario. Encaja con los gestos posteriores y es el caso más favorable para la cámara.
 - **2026-12-26 - v0.1 entera en Python:** decisión de Dario, que sustituye a «Python mide, Rust es la aplicación». MediaPipe ya resuelve en Python lo que en Rust habría que reprogramar (palma, recorte y seguimiento). Se acepta más memoria, con límite en RNF-06.
@@ -49,6 +50,8 @@
 - «No usa la red» hay que comprobarlo mirando las conexiones del proceso: una librería puede conectarse por su cuenta.
 - La medida de un dedo no puede apoyarse en otro que también se mueve: el pulgar se medía contra el corazón y la V parecía «dos dedos».
 - Medir los gestos con los ajustes reales de Dario (dedo y zona), no con los de fábrica: los umbrales en píxeles dependen del tamaño de la zona.
+- Al olvidar el estado de un gesto que actúa una vez, los dedos pueden seguir arriba: hay que partir de «ya estaba hecho», o se repite.
+- En las grabaciones de `lab/`, `t` vuelve a cero en cada fase: hay que acumularlo antes de reproducirlas con tiempos reales.
 - La tecla de pausa no puede depender del hilo de la ventana.
 
 ## 🚫 Rejection Memory (Caminos Descartados)

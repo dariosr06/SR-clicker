@@ -55,6 +55,8 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `FingerReader` | De los 21 puntos en 3D a dedos levantados, con margen entre subir y bajar para no parpadear | REQ-12, REQ-15 |
 | `FingerState` | Qué dedos están levantados y si eso es señalar: índice arriba, corazón y anular abajo. No mira pulgar ni meñique | REQ-12, REQ-15 |
 | `GestureInterpreter` *(v0.2)* | De dedos levantados a botones, según lo que elija el usuario; suelta los botones ante cualquier pausa | REQ-15, REQ-18 |
+| `FistScroller` *(v0.2)* | Del puño cerrado a giro de rueda, con el origen donde se cerró y una zona quieta alrededor | REQ-19 |
+| `RockSwitch` *(v0.2)* | Índice y meñique sacados a la vez: una orden por gesto | REQ-20 |
 | `PointerMapper` | Interfaz: de punto de imagen a pantalla | REQ-03 |
 | `ZoneMapper` | Zona rectangular por defecto | REQ-08 |
 | `HomographyMapper` | Zona calibrada con cuatro esquinas; rechaza puntos fuera de su rango válido | REQ-09 |
@@ -74,7 +76,7 @@ En los diagramas, «interfaz» es un `Protocol` de Python y los `<<valor>>` son 
 | `CalibrationSession` | Objetivos, muestras y validación | REQ-09 |
 | `MetricsRecorder` | Tiempos, temblor y CSV | REQ-11 |
 | `FittsTest` | Prueba de puntería | REQ-11, RNF-03, RNF-04 |
-| `Settings` | Zona, espejo, clics, dedos y calibración, siempre validados al cargar | REQ-13, REQ-18 |
+| `Settings` | Zona, espejo, clics, dedos, calibración y gestos encendidos, siempre validados al cargar | REQ-13, REQ-18, REQ-19, REQ-20 |
 | `CalibrationProfile` | Calibración unida a su cámara y resolución | REQ-09 |
 | `SrClickerApp`, `MainWindow`, `PreviewView`, `CalibrationView`, `FingersDialog`, `Tray` y vistas | Vista previa, calibración, ajustes y pruebas | REQ-10, RNF-12 |
 
@@ -183,6 +185,14 @@ Pulgar levantado, botón izquierdo; meñique levantado, botón derecho; ambos se
 - **Clavado mientras se pulsa:** el puntero no sigue al dedo hasta que se aleja 60 px; entonces arrastra. Los primeros 0,25 s no cuentan, porque el propio gesto da un tirón. Así un clic normal no se convierte en un arrastre.
 - **Doble clic:** dos toques (hasta 0,8 s pulsado) separados por 1 s como mucho y a menos de 100 px; el segundo cae donde el primero. En el primer medio segundo no se mira la distancia, porque lo que se mueve es el propio gesto. También se puede dar a un dedo la acción «Doble clic», que lo hace de una vez. Windows solo da medio segundo; si ya pasó, se envía un clic de más pegado al segundo. Se descartó ampliar el tiempo de Windows porque cambia un ajuste del sistema. Coste: dos clics sueltos en el mismo sitio y muy seguidos pueden contar como tres.
 - **Adelantado al programa de prueba** (2026-12-26, a petición de Dario): `GestureInterpreter` ya existe y `lab/puntero.py` lo usa. La acción de cada dedo se elige en `FingersDialog` (REQ-18).
+
+## ✊ Gestos de la mano entera
+
+- **Puño (REQ-19):** se envían giros de rueda, no el botón central, que además abriría enlaces o cerraría pestañas. La distancia se mide en palmas, para que dé igual lo cerca que esté la mano. Espera 0,2 s cerrado antes de empezar.
+- **El puntero vuelve atrás al cerrar el puño:** la rueda actúa donde está el puntero y al doblar el índice este baja. Se lleva a donde estaba 0,25 s antes de dejar de señalar.
+- **Rock (REQ-20) y clic del meñique son la misma postura**, y al señalar la palma ya mira a la cámara: la palma sola no los separa. Los separa cómo se llega: los dos dedos salen en menos de 0,35 s, o ya se estaba señalando. La palma se exige además, para descartar el dorso.
+- **Ante la duda, no es un rock:** al activar, tras un parón o si hay un botón pulsado, se supone que ya se señalaba. Un segundo Windows+Tab cerraría la vista. Con el ratón al mando se sigue mirando la mano, sin hacer nada.
+- Windows+Tab se manda en una sola llamada, con las cuatro pulsaciones; si Windows la rechaza, se suelta la tecla Windows igualmente.
 
 ## 🔗 Integraciones externas
 

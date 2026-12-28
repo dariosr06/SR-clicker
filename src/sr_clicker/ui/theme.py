@@ -46,6 +46,8 @@ LOOKS = {
     ControlState.FAILED: StateLook("Error", "No puedo usar la cámara.", ERROR),
 }
 
+SCROLLING = StateLook("Desplazando", "Desplazando. Sube o baja el puño; ábrelo para parar.", SUCCESS)
+
 STYLE = f"""
 * {{ font-family: "Segoe UI"; font-size: 14px; color: {ON_SURFACE}; }}
 QMainWindow, QMessageBox, QDialog, #calibration {{ background: {NEUTRAL}; }}

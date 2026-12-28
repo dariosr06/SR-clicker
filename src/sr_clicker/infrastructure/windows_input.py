@@ -21,7 +21,9 @@ from ..domain.result import Err, Ok, Result
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
 
-_MOVE, _ABSOLUTE = 0x0001, 0x8000
+_MOVE, _ABSOLUTE, _WHEEL = 0x0001, 0x8000, 0x0800
+_KEY_EXTENDED, _KEY_UP = 0x0001, 0x0002
+_VK_TAB, _VK_LWIN = 0x09, 0x5B
 _WM_HOTKEY, _WM_QUIT = 0x0312, 0x0012
 _NO_REPEAT = 0x4000
 _QUERY_INFORMATION = 0x0400
@@ -52,9 +54,22 @@ class _MouseInput(ctypes.Structure):
     ]
 
 
+class _KeyInput(ctypes.Structure):
+    _fields_ = [
+        ("key", wintypes.WORD),
+        ("scan", wintypes.WORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("extra", ctypes.c_size_t),
+    ]
+
+
+class _Either(ctypes.Union):
+    _fields_ = [("mouse", _MouseInput), ("keyboard", _KeyInput)]
+
+
 class _Input(ctypes.Structure):
-    # INPUT es una unión; el ratón es su miembro más grande, así que el tamaño es correcto.
-    _fields_ = [("type", wintypes.DWORD), ("mouse", _MouseInput)]
+    _fields_ = [("type", wintypes.DWORD), ("event", _Either)]
 
 
 user32.SendInput.argtypes = (wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int)
@@ -89,10 +104,14 @@ def _foreground_out_of_reach() -> bool:
     return not process
 
 
-def _send(*inputs: _MouseInput) -> bool:
+def _send(*inputs: _MouseInput | _KeyInput) -> bool:
     """Todo en una llamada: nada se cuela en medio."""
     n = len(inputs)
-    return user32.SendInput(n, (_Input * n)(*(_Input(0, i) for i in inputs)), ctypes.sizeof(_Input)) == n
+    packed = (
+        _Input(0, _Either(mouse=i)) if isinstance(i, _MouseInput) else _Input(1, _Either(keyboard=i))
+        for i in inputs
+    )
+    return user32.SendInput(n, (_Input * n)(*packed), ctypes.sizeof(_Input)) == n
 
 
 class WindowsPointer:
@@ -146,6 +165,23 @@ class WindowsPointer:
             needed = action.pressed != (action.button in self._held)
             done = not needed or (self._press(action) if action.pressed else self._release(action.button))
         return Ok(None) if done else Err(REFUSED)
+
+    def scroll(self, units: int) -> Result[None]:
+        """La recibe la ventana que esté bajo el puntero. @spec REQ-19"""
+        return Ok(None) if _send(_MouseInput(data=units & 0xFFFFFFFF, flags=_WHEEL)) else Err(REFUSED)
+
+    def task_view(self) -> Result[None]:
+        """Windows+Tab. Si se queda a medias, suelta la tecla Windows. @spec REQ-20"""
+        win_up = _KeyInput(key=_VK_LWIN, flags=_KEY_EXTENDED | _KEY_UP)
+        sent = _send(
+            _KeyInput(key=_VK_LWIN, flags=_KEY_EXTENDED),
+            _KeyInput(key=_VK_TAB),
+            _KeyInput(key=_VK_TAB, flags=_KEY_UP),
+            win_up,
+        )
+        if not sent:
+            _send(win_up)
+        return Ok(None) if sent else Err(REFUSED)
 
     def release_all(self) -> None:
         with self._lock:

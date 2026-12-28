@@ -26,6 +26,7 @@ package application {
     set_active(on: bool)
     set_zone(zone, mirror)
     set_clicks(on: bool)
+    set_gestures(scroll: bool, task_view: bool)
     snapshot(): UiSnapshot
   }
   class UiSnapshot <<valor>> {
@@ -36,6 +37,7 @@ package application {
     fps: float
     clicks_enabled: bool
     clicks_blocked: tuple[Finger, ...]
+    scrolling: bool
     pointing: Sighting
   }
   class CalibrationSession {

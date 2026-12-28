@@ -36,3 +36,5 @@ class Settings:
     clicks: bool = True
     bindings: Bindings = field(default_factory=lambda: dict(DEFAULT_BINDINGS))
     calibration: CalibrationProfile | None = None
+    scroll: bool = True  # REQ-19
+    task_view: bool = True  # REQ-20

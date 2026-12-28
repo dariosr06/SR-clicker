@@ -51,6 +51,8 @@ class JsonSettingsStore:
             _read(raw, "clics", _flag, usual.clicks),
             _read(raw, "dedos", _bindings, usual.bindings),
             _read(raw, "calibracion", _calibration, None),
+            _read(raw, "desplazar", _flag, usual.scroll),
+            _read(raw, "vista_tareas", _flag, usual.task_view),
         )
 
     def save(self, settings: Settings) -> Result[None]:
@@ -81,6 +83,8 @@ def _plain(s: Settings) -> dict[str, Any]:
         "dedos": {finger.name: action.name if action else None for finger, action in s.bindings.items()},
         "calibracion": c
         and {"esquinas": [[p.x, p.y] for p in c.corners], "camara": c.camera, "imagen": list(c.size)},
+        "desplazar": s.scroll,
+        "vista_tareas": s.task_view,
     }
 
 

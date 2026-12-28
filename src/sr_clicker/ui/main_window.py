@@ -34,7 +34,7 @@ from ..domain.result import Err, Ok
 from .calibration_view import CalibrationView
 from .fingers_dialog import FINGERS, FingersDialog, describe
 from .preview import PreviewView
-from .theme import LOOKS, announce
+from .theme import LOOKS, SCROLLING, announce
 
 VISIBLE_MS, HIDDEN_MS = 33, 250
 OTHER_CAMERA = "La calibración es de otra cámara o resolución: uso la zona. Vuelve a calibrar."
@@ -89,8 +89,8 @@ class MainWindow(QMainWindow):
         self.toggle.clicked.connect(self._toggle)
         self.clicks = self._check("&Clics con los dedos", self.settings.clicks, self._set_clicks)
         self.fingers_text = self._label("secondary")
-        self.fingers = QPushButton("&Dedos…")
-        self.fingers.setAccessibleName("Elegir qué hace cada dedo")
+        self.fingers = QPushButton("&Gestos…")
+        self.fingers.setAccessibleName("Elegir qué hace cada gesto")
         self.fingers.clicked.connect(self._choose_fingers)
         self.calibrate = QPushButton("Cali&brar…")
         self.calibrate.clicked.connect(self._calibrate)
@@ -155,6 +155,7 @@ class MainWindow(QMainWindow):
             self.setTabOrder(before, after)
         self.toggle.setFocus()
         self._apply_clicks()
+        self._apply_gestures()
         self._apply_mapping()
         self._timer = QTimer(self)
         self._timer.timeout.connect(self.refresh)
@@ -244,9 +245,18 @@ class MainWindow(QMainWindow):
         self._loop.set_clicks(self.settings.clicks, self.settings.bindings)
         self.fingers_text.setText(describe(self.settings.bindings))
 
+    def _set_gestures(self, scroll: bool, task_view: bool) -> None:
+        self._change(scroll=scroll, task_view=task_view)
+        self._apply_gestures()
+
+    def _apply_gestures(self) -> None:
+        """@spec REQ-19, REQ-20"""
+        self._loop.set_gestures(self.settings.scroll, self.settings.task_view)
+
     def _choose_fingers(self) -> None:
-        dialog = FingersDialog(self.settings.bindings, self)
+        dialog = FingersDialog(self.settings.bindings, self, self.settings.scroll, self.settings.task_view)
         dialog.changed.connect(self._set_bindings)
+        dialog.gestures_changed.connect(self._set_gestures)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialog.open()
 
@@ -306,7 +316,7 @@ class MainWindow(QMainWindow):
         if size is not None and size != self._frame_size:
             self._frame_size = size
             self._apply_mapping()
-        look = LOOKS[snapshot.state]
+        look = SCROLLING if snapshot.scrolling else LOOKS[snapshot.state]
         notice = snapshot.notice or self._warning or _lower(snapshot.clicks_blocked) or self.unsaved or self.remark
         if (look.text, notice) != self._announced:
             self._announced = (look.text, notice)

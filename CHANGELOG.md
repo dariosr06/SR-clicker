@@ -6,6 +6,9 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Añadido
 
+- Puño cerrado con la palma a la cámara: subirlo o bajarlo desplaza la página mientras siga cerrado.
+- Gesto de rock (índice y meñique a la vez): Windows+Tab.
+- Los dos se encienden y apagan en «Gestos…», la ventana que antes se llamaba «Dedos…».
 - Dominio del puntero (`src/sr_clicker/domain`): zona, calibración de cuatro esquinas, suavizado, pose de señalar, cesión al ratón y estados, con sus tests.
 - Calibración guiada: cuatro esquinas y una comprobación en el centro.
 - Cada dedo (pulgar, corazón y meñique) hace la acción que se elija: clic izquierdo, doble, derecho, central o nada.

@@ -24,6 +24,7 @@ from ..domain.gestures import DEFAULT_BINDINGS, Bindings, Finger, GestureInterpr
 from ..domain.hand import HandObservation
 from ..domain.mapping import HomographyMapper, ZoneMapper
 from ..domain.pointer import MoveTo, PointerCommand, PointerController
+from ..domain.poses import FistScroller, RockSwitch, Wheel
 from ..domain.result import Err, Ok, Result
 from .ports import Frame, FrameSource, HandTracker, PointerDevice
 
@@ -74,6 +75,7 @@ class UiSnapshot:
     own_ms: float
     clicks_enabled: bool
     clicks_blocked: tuple[Finger, ...]
+    scrolling: bool
     pointing: Sighting
 
 
@@ -177,6 +179,12 @@ class ControlLoop:
             self._controller.gestures = GestureInterpreter(self._bindings) if enabled else None
         self._pointer.release_all()
 
+    def set_gestures(self, scroll: bool, task_view: bool) -> None:
+        """@spec REQ-19, REQ-20"""
+        with self._lock:
+            self._controller.scroller = FistScroller() if scroll else None
+            self._controller.rock = RockSwitch() if task_view else None
+
     def start_calibration(self) -> Result[None]:
         """El modelo mira la mano, pero nada mueve el puntero. @spec REQ-09"""
         self.set_active(False)
@@ -211,9 +219,14 @@ class ControlLoop:
         return ControlState.FAILED if self._camera_lost else state
 
     def snapshot(self) -> UiSnapshot:
-        gestures = self._controller.gestures
+        gestures, scroller, rock = (
+            self._controller.gestures, self._controller.scroller, self._controller.rock
+        )  # fmt: skip
         controlling = self._in_control()
         blocked = controlling and self._clock() - self._blocked_at < 1.0
+        waiting = gestures.blocked if controlling and gestures is not None else ()
+        if rock is not None and rock.claims:
+            waiting = ()  # no es que falte bajarlos: están haciendo otro gesto
         return UiSnapshot(
             self.state,
             self._frame,
@@ -222,7 +235,8 @@ class ControlLoop:
             self._fps,
             statistics.median(list(self.own_ms)[-30:] or [0.0]),
             gestures is not None,
-            gestures.blocked if controlling and gestures is not None else (),
+            waiting,
+            controlling and scroller is not None and scroller.active,
             self._seen,
         )
 
@@ -396,6 +410,9 @@ class ControlLoop:
         for action in command.buttons:
             if isinstance(done, Ok) and (self._in_control() or not action.pressed):
                 done = self._pointer.button(action)
+        if command.extra is not None and isinstance(done, Ok) and self._in_control():
+            extra = command.extra
+            done = self._pointer.scroll(extra.units) if isinstance(extra, Wheel) else self._pointer.task_view()
         if isinstance(done, Err):
             self._pause(done.message)
         elif not self._in_control():

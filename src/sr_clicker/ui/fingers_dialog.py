@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections import Counter
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from ..domain.gestures import DEFAULT_BINDINGS, Bindings, Finger, FingerAction
 
@@ -27,6 +27,12 @@ EXPLANATION = (
     "Levantar el dedo hace la acción y mantenerlo levantado sirve para arrastrar. El índice siempre "
     "mueve el puntero y el anular tiene que estar doblado. Un dedo con «Doble clic» "
     "lo hace de una vez, sin dar dos toques."
+)
+SCROLL = "&Puño cerrado: desplazar al subirlo o bajarlo"
+TASK_VIEW = "Gesto de &rock: ver todas las ventanas (Windows+Tab)"
+HAND_HINT = (
+    "Los dos se hacen con la palma hacia la cámara. Para el de rock, saca el índice y el meñique a la vez, "
+    "desde el puño: si ya estabas señalando, levantar el meñique es su clic."
 )
 MIDDLE_WARNING = "Con el corazón es más fácil que otro gesto, como teclear, parezca que señalas."
 
@@ -52,10 +58,13 @@ def advice(bindings: Bindings) -> str:
 
 class FingersDialog(QDialog):
     changed = Signal(object)  # Bindings
+    gestures_changed = Signal(bool, bool)  # desplazar y vista de tareas
 
-    def __init__(self, bindings: Bindings, parent: QWidget | None = None) -> None:
+    def __init__(
+        self, bindings: Bindings, parent: QWidget | None = None, scroll: bool = True, task_view: bool = True
+    ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Qué hace cada dedo")
+        self.setWindowTitle("Qué hace cada gesto")
         self.setMinimumWidth(460)
         page = QVBoxLayout(self)
         page.setContentsMargins(24, 24, 24, 24)
@@ -80,6 +89,13 @@ class FingersDialog(QDialog):
         self.advice = self._text("")
         self.advice.setMinimumHeight(3 * self.advice.fontMetrics().lineSpacing())  # sin saltos al cambiar
         page.addWidget(self.advice)
+        self.scroll, self.task_view = QCheckBox(SCROLL), QCheckBox(TASK_VIEW)
+        for box, on in ((self.scroll, scroll), (self.task_view, task_view)):
+            box.setAccessibleName(box.text().replace("&", ""))
+            box.setChecked(on)
+            box.toggled.connect(self._gestures_chosen)
+            page.addWidget(box)
+        page.addWidget(self._text(HAND_HINT))
         self.reset = QPushButton("&Valores por defecto")
         self.reset.setAutoDefault(False)
         self.reset.clicked.connect(self._restore)
@@ -117,6 +133,11 @@ class FingersDialog(QDialog):
         self.advice.setText(advice(bindings))
         self.changed.emit(bindings)
 
+    def _gestures_chosen(self) -> None:
+        self.gestures_changed.emit(self.scroll.isChecked(), self.task_view.isChecked())
+
     def _restore(self) -> None:
+        self.scroll.setChecked(True)
+        self.task_view.setChecked(True)
         self._show(DEFAULT_BINDINGS)
         self.changed.emit(dict(DEFAULT_BINDINGS))
