@@ -55,20 +55,30 @@ ratón con cámara, control por gestos, puntero con la mano, webcam, manos libre
 
 ## Justificación de runFullTrust
 
-SR Clicker es una aplicación de escritorio Win32 (Python y Qt). Necesita runFullTrust para mover el puntero y hacer clic en otras ventanas con SendInput, y para reservar la tecla global F8 con RegisterHotKey, que activa y pausa el control. No pide permisos de administrador, no instala servicios ni controladores y no accede a internet.
+En inglés, para los revisores. Máximo 500 caracteres.
+
+SR Clicker is a Win32 desktop app (Python, Qt) that controls the Windows pointer with one hand in front of a webcam. It needs runFullTrust to move the pointer, click, scroll and open Task View in other windows with SendInput, its main function, and to register the global hotkey F8 (RegisterHotKey) that turns control on and off. It never asks for admin rights, installs no services or drivers and does not use the internet. Camera images are never saved or sent.
 
 ## Notas para la certificación
 
-La aplicación necesita una cámara. No hace falta cuenta.
+En inglés. Van en «Información adicional sobre pruebas»; los clientes no las ven.
 
-1. Abre SR Clicker, elige la cámara y pulsa «Empezar». Windows puede pedir permiso para la cámara.
-2. Pulsa F8 o el botón de activar.
-3. Enseña la palma a la cámara con el índice levantado y los demás dedos doblados: el puntero sigue al índice.
-4. Levanta el pulgar para hacer clic y el meñique para el clic derecho.
-5. Cierra el puño con la palma hacia la cámara y súbelo o bájalo para desplazar.
-6. Pulsa F8 para pausar. Al mover el ratón físico, el control se cede al momento.
+The app needs a webcam. No account or sign-in is required. The interface is in Spanish.
 
-Al cerrar la ventana, la aplicación termina y la cámara se apaga. Sin cámara, la aplicación se abre igual y lo explica en la pantalla de inicio.
+1. Open SR Clicker, choose the camera and press "Empezar" (Start). Windows may ask for camera permission.
+2. Press F8, or the activate button, to turn the control on.
+3. Show your palm to the camera with the index finger up and the other fingers folded: the pointer follows the index finger.
+4. Raise the thumb to click. Raise the little finger to right-click.
+5. Close your fist with the palm side facing the camera and move it up or down to scroll.
+6. Press F8 to pause. Moving the physical mouse takes over immediately.
+
+Closing the window ends the app and turns the camera off. Without a camera the app still opens and says so on the start screen.
+
+Camera images are processed in memory on the PC. They are never saved or sent, and the app does not access the internet.
+
+## Términos de licencia adicionales
+
+SR Clicker es software libre con licencia GNU GPL v3.0, que sustituye a los términos de licencia estándar en lo que se contradigan. Texto completo: https://github.com/dariosr06/SR-clicker/blob/main/LICENSE. Las licencias de los componentes de terceros están en Ajustes > Licencias.
 
 ## Clasificación por edades (IARC)
 
@@ -77,7 +87,7 @@ Sin violencia, sexo, lenguaje malsonante, drogas ni apuestas. Sin compras, sin c
 ## Imágenes
 
 - Logotipo de 300 × 300: `empaquetado/salida/logo-tienda-300.png`.
-- Capturas PNG de al menos 1366 × 768. Tienen que ser de la aplicación en uso.
+- Capturas PNG de al menos 1366 × 768: `empaquetado/salida/capturas/`, con una mano dibujada.
 
 ## Publicar una versión
 
