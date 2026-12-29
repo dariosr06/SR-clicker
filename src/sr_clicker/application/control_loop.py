@@ -111,6 +111,7 @@ class ControlLoop:
         self._threads: list[threading.Thread] = []
         self._opened = False
         self._camera_ok, self._camera_lost = False, False  # ninguna de las dos: aún abriéndose
+        self._camera_worked = False  # solo «vuelve» la que ya se había visto
         self._opened_at = self._activated_at = self._answered_at = -float("inf")
         self._stopped_itself_at = -float("inf")
         self._new_at: float | None = None
@@ -337,7 +338,7 @@ class ControlLoop:
         self._camera_ok, self._fresh = False, 0
         self._pause()  # se pudo activar entre medias
         self._reopen()
-        self._camera_lost, self._notice = False, ""
+        self._camera_lost, self._camera_worked, self._notice = False, False, ""
         self._frame, self._sample, self._hand, self._fps = None, None, None, 0.0
 
     def _reopen(self) -> None:
@@ -363,9 +364,9 @@ class ControlLoop:
         self._frame = frame
         needed = self._limits.recovery_frames if self._camera_lost else 1
         if not self._camera_ok and self._fresh >= needed:
-            self._notice = RECOVERED if self._camera_lost else ""
+            self._notice = RECOVERED if self._camera_lost and self._camera_worked else ""
             self._stopped_itself_at = self._clock() if self._camera_lost else self._stopped_itself_at
-            self._camera_ok, self._camera_lost = True, False
+            self._camera_ok, self._camera_lost, self._camera_worked = True, False, True
         elif self._camera_lost and self._clock() - (self._new_at or self._opened_at) > self._limits.reopen_s:
             self._reopen()  # sigue «funcionando» pero repite la misma imagen
         if self._watching_hand():

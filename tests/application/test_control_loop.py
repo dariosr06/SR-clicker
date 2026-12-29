@@ -112,6 +112,7 @@ def test_si_la_camara_no_abre_lo_dice_y_lo_reintenta(hand) -> None:
     r.source.available = True
     r.run(n=15)
     assert r.loop.state is S.PAUSED
+    assert r.notice == ""  # no «ha vuelto»: aún no se había visto ninguna imagen suya
 
 
 def test_lectura_bloqueada_la_detecta_el_vigilante(rig, hand) -> None:

@@ -2,7 +2,7 @@
 
 Mueve el puntero de Windows con el dedo índice delante de una cámara.
 
-![Pantalla de inicio de SR Clicker: elegir la cámara y empezar](docs/imagenes/inicio.png)
+![SR Clicker en uso: las líneas de la mano, el índice como puntero y el pulgar haciendo clic (mano dibujada)](docs/imagenes/en-uso.png)
 
 - **Mover:** el puntero sigue a tu índice, con suavizado contra el temblor.
 - **Clics:** el pulgar es el izquierdo y el meñique el derecho. Puedes cambiar qué hace cada dedo.

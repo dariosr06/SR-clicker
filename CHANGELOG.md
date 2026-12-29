@@ -38,6 +38,7 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 ### Corregido
 
+- Si la cámara tarda en abrirse la primera vez, ya no dice que «ha vuelto».
 - Abre antes y gasta unos 28 MB menos: ya no carga librerías de MediaPipe que no usa.
 - El meñique se reconoce sin estirarlo del todo.
 - El corazón se reconoce sin estirarlo del todo, y levantarlo ya no se confunde con levantar también el pulgar.
