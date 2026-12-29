@@ -36,11 +36,11 @@ LIBRARIES = (
 OWN = """SR Clicker
 Copyright (c) 2026 Dario
 Licencia: GPL-3.0 (el texto está al final). Se ofrece sin ninguna garantía.
-Código: https://github.com/dariosr06engineering-eng/sr-clicker"""
+Código: https://github.com/dariosr06/SR-clicker"""
 QT = """Qt 6 y PySide6 (Qt for Python), de The Qt Company, se usan sin modificar con la licencia LGPL 3.0, que
 está más abajo. Su código: https://download.qt.io/official_releases/ y https://code.qt.io/pyside/
 Puedes cambiarlos por tu propia versión: el código de SR Clicker es público y se vuelve a crear con otra
-versión de Qt siguiendo empaquetado/crear.py: https://github.com/dariosr06engineering-eng/sr-clicker"""
+versión de Qt siguiendo empaquetado/crear.py: https://github.com/dariosr06/SR-clicker"""
 RULE = "=" * 100
 sys.path.insert(0, str(ROOT / "src"))
 

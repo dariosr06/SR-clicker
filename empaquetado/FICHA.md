@@ -7,11 +7,12 @@ Textos para copiar en Partner Center. Si cambia la aplicación, cambia también 
 | Campo | Valor |
 |---|---|
 | Nombre | SR Clicker |
+| Página en la Store | https://apps.microsoft.com/detail/9MVQ2CMT87PH |
 | Categoría | Utilidades y herramientas |
 | Precio | Gratis |
 | Idioma | Español (España) |
-| Política de privacidad | https://dariosr06engineering-eng.github.io/sr-clicker/privacidad.html |
-| Web y soporte | https://github.com/dariosr06engineering-eng/sr-clicker |
+| Política de privacidad | https://dariosr06.github.io/SR-clicker/privacidad.html |
+| Web y soporte | https://github.com/dariosr06/SR-clicker |
 | Dispositivos | Solo PC, x64 |
 | Requisitos | Cámara (obligatoria), 8 GB de memoria recomendados |
 

@@ -8,6 +8,7 @@ Formato de [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/).
 
 - Programa y paquete MSIX para la Microsoft Store (`empaquetado/crear.py`), con las licencias de todo lo que incluye.
 - En Ajustes: versión, licencias y política de privacidad.
+- Identidad definitiva de la Store y enlaces al repositorio de dariosr06.
 - Abrirla cuando ya está abierta enseña su ventana en vez de fallar por la tecla F8.
 - Tema claro, oscuro o el del PC.
 - Pantalla de inicio: se elige la cámara por su nombre y se pulsa «Empezar». Hasta entonces está apagada.

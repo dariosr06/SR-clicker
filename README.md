@@ -10,7 +10,7 @@ Mueve el puntero de Windows con el dedo índice delante de una cámara.
 - **Vista de tareas:** índice y meñique levantados, con el dorso hacia la cámara.
 - **Pausa:** F8, desde cualquier aplicación. Si mueves el ratón físico, manda el ratón.
 
-Todo se procesa en tu PC. No se guarda ni se envía ninguna imagen, y la aplicación no usa la red ([privacidad](https://dariosr06engineering-eng.github.io/sr-clicker/privacidad.html)).
+Todo se procesa en tu PC. No se guarda ni se envía ninguna imagen, y la aplicación no usa la red ([privacidad](https://dariosr06.github.io/SR-clicker/privacidad.html)).
 
 ## Cómo funciona
 

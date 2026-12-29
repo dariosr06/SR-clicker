@@ -38,7 +38,7 @@ from .widgets import Button, Card, Choice, HandPicture, Link, Slider, Switch, te
 WIDTH = 340
 THEMES = {Appearance.SYSTEM: "Predeterminado", Appearance.LIGHT: "Claro", Appearance.DARK: "Oscuro"}
 _POSES = {Finger.THUMB: Pose.THUMB, Finger.MIDDLE: Pose.MIDDLE, Finger.PINKY: Pose.PINKY}
-PRIVACY_URL = "https://dariosr06engineering-eng.github.io/sr-clicker/privacidad.html"
+PRIVACY_URL = "https://dariosr06.github.io/SR-clicker/privacidad.html"
 INVERT = "Invertir el sentido"
 
 
