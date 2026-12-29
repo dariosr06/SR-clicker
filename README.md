@@ -48,6 +48,7 @@ Para usar otra versión de Qt, instálala en el entorno antes de crear el progra
 
 | Documento | Contenido |
 |---|---|
+| [Cómo funciona](docs/COMO_FUNCIONA.md) | El software por dentro, con diagramas, y por qué se eligió cada tecnología |
 | [Investigación](dbv-specs-ops/docs/INVESTIGACION.md) | Tecnologías, límites y proyectos parecidos |
 | [Especificaciones](dbv-specs-ops/docs/SPECIFICATIONS.md) | Casos de uso, requisitos y riesgos |
 | [Arquitectura](dbv-specs-ops/docs/ARCHITECTURE.md) | Clases, diagramas y fases |
